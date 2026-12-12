@@ -1,0 +1,53 @@
+:root {
+  --bg: #f6f3ee; --card: #fff; --ink: #1f2328; --muted: #6b6f76;
+  --brand: #0b7a5a; --brand-2: #c0392b; --line: #e6e1d8; --radius: 14px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; background: var(--bg); color: var(--ink); }
+.topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding: 12px 20px; background: #fff; border-bottom: 3px solid var(--brand); position: sticky; top: 0; z-index: 10; }
+.brand strong { color: var(--brand); font-size: 1.2rem; }
+main { max-width: 1150px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.section-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+h2 { margin: 0; font-size: 1.15rem; }
+.muted { color: var(--muted); } .small { font-size: .85rem; } .center { text-align: center; }
+.hidden { display: none !important; }
+.badge { padding: 4px 10px; border-radius: 999px; background: #eef; font-size: .85rem; margin-inline-start: 6px; }
+.badge.mock { background: #fff3cd; } .badge.live { background: #d1f2e4; }
+.badge.quota.empty { background: #fde2e1; color: var(--brand-2); }
+.pill { font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: #d1f2e4; color: var(--brand); }
+.filters select, .staging-controls select, .staging-controls input[type=number] { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); font: inherit; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 10px; }
+.item { border: 1px solid var(--line); border-radius: 12px; padding: 12px; cursor: pointer; transition: .15s; background: #fffdf9; }
+.item:hover { border-color: var(--brand); transform: translateY(-2px); }
+.item.selected { border: 2px solid var(--brand); box-shadow: 0 4px 14px rgba(11,122,90,.15); }
+.item .swatch { height: 70px; border-radius: 8px; margin-bottom: 8px; display: grid; place-items: center; font-size: 2rem; }
+.item h3 { font-size: 1rem; margin: 4px 0; }
+.price { color: var(--brand); font-weight: 700; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.tags span { font-size: .72rem; background: #f0ece4; padding: 2px 6px; border-radius: 6px; }
+.viewer-layout { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-top: 10px; }
+@media (max-width: 800px) { .viewer-layout { grid-template-columns: 1fr; } }
+.viewer-stage { position: relative; }
+.three-container, model-viewer { width: 100%; height: 380px; border-radius: 12px; background: linear-gradient(#eef2f3, #dfe6e9); }
+.dim-overlay { position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,.9); padding: 6px 10px; border-radius: 8px; font-size: .85rem; }
+.item-details dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; }
+.item-details dt { color: var(--muted); } .item-details dd { margin: 0; }
+.warning { background: #fff3cd; border: 1px solid #f0d48a; padding: 10px; border-radius: 10px; margin: 10px 0; font-size: .9rem; }
+.staging-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.btn { display: inline-block; padding: 9px 16px; border-radius: 10px; border: 0; cursor: pointer; font: inherit; text-decoration: none; }
+.btn.primary { background: var(--brand); color: #fff; } .btn.primary:disabled { opacity: .5; cursor: not-allowed; }
+.btn.secondary { background: #ece7de; color: var(--ink); }
+.staging-canvas-wrap { margin-top: 10px; border-radius: 12px; overflow: hidden; border: 1px dashed var(--line); }
+#placementCanvas { width: 100%; height: auto; display: block; cursor: grab; touch-action: none; background: #ddd; }
+.actions { display: flex; gap: 12px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.compare { margin-top: 16px; }
+.compare-box { position: relative; width: 100%; border-radius: 12px; overflow: hidden; direction: ltr; }
+.compare-box img { display: block; width: 100%; }
+.before-clip { position: absolute; inset: 0; pointer-events: none; }
+.before-clip img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#compareSlider { position: absolute; bottom: 10px; left: 5%; width: 90%; direction: ltr; }
+.tag { position: absolute; top: 10px; background: rgba(0,0,0,.6); color: #fff; padding: 2px 8px; border-radius: 6px; font-size: .8rem; }
+.tag-before { left: 10px; } .tag-after { right: 10px; }
+footer { padding: 20px; }

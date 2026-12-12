@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>داري AR — معاينة الأثاث في غرفتك</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <!-- model-viewer: used only when an item has a real GLB/USDZ file (AR on phones) -->
+  <script type="module" src="https://unpkg.com/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+  <script type="importmap">
+    { "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🛋️ <strong>داري AR</strong> <span class="muted">معاينة الأثاث الجزائري في غرفتك</span></div>
+    <div class="status">
+      <span id="modeBadge" class="badge">...</span>
+      <span id="quotaBadge" class="badge quota">المعاينات المجانية: –</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. Catalog -->
+    <section id="catalog" class="card">
+      <div class="section-head">
+        <h2>1. الكتالوج</h2>
+        <div class="filters">
+          <select id="filterCategory"><option value="">كل الفئات</option></select>
+          <select id="filterWilaya"><option value="">كل الولايات</option></select>
+        </div>
+      </div>
+      <p class="muted small" id="catalogNote"></p>
+      <div id="catalogGrid" class="grid"></div>
+    </section>
+
+    <!-- 2. 3D / AR viewer -->
+    <section id="viewer" class="card">
+      <div class="section-head">
+        <h2>2. معاينة ثلاثية الأبعاد <span class="pill free">مجانية — بدون رصيد AI</span></h2>
+      </div>
+      <div class="viewer-layout">
+        <div class="viewer-stage">
+          <div id="threeContainer" class="three-container"></div>
+          <model-viewer id="modelViewer" class="hidden" camera-controls auto-rotate ar ar-modes="webxr scene-viewer quick-look" shadow-intensity="1"></model-viewer>
+          <div id="dimOverlay" class="dim-overlay"></div>
+          <p class="muted small center">اسحب للتدوير، عجلة الفأرة / إصبعان للتكبير. الشبكة = مربعات 50 سم.</p>
+        </div>
+        <div id="itemDetails" class="item-details"><p class="muted">اختر قطعة من الكتالوج.</p></div>
+      </div>
+    </section>
+
+    <!-- 3. AI Room Staging -->
+    <section id="staging" class="card">
+      <div class="section-head"><h2>3. ضع القطعة في غرفتك (AI Room Staging)</h2></div>
+      <div class="warning">⚠️ المعاينة تقريبية لأغراض التصور فقط. المرجع النهائي هو المقاسات الفعلية للقطعة ولغرفتك — قِس المكان قبل الشراء.</div>
+
+      <div class="staging-controls">
+        <label class="btn secondary">📷 رفع صورة غرفة
+          <input type="file" id="roomUpload" accept="image/*" hidden />
+        </label>
+        <button class="btn secondary" id="useSampleRoom">استخدام غرفة تجريبية</button>
+        <label>القطعة:
+          <select id="stagingFurniture"></select>
+        </label>
+        <label>عرض الجدار الظاهر في الصورة (سم):
+          <input type="number" id="wallWidth" value="400" min="100" max="1500" step="10" />
+        </label>
+        <label>الحجم يدوياً
+          <input type="range" id="scaleTweak" min="50" max="150" value="100" />
+        </label>
+      </div>
+      <p class="muted small">اسحب القطعة فوق الصورة لتحديد مكانها. يُحسب حجمها تلقائياً من عرض الجدار.</p>
+
+      <div class="staging-canvas-wrap">
+        <canvas id="placementCanvas" width="960" height="600"></canvas>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" id="generateBtn">✨ توليد المعاينة (يستهلك معاينة واحدة)</button>
+        <span id="stagingStatus" class="muted"></span>
+      </div>
+
+      <div id="compareWrap" class="compare hidden">
+        <h3>قبل / بعد</h3>
+        <div class="compare-box" id="compareBox">
+          <img id="afterImg" alt="بعد" />
+          <div class="before-clip" id="beforeClip"><img id="beforeImg" alt="قبل" /></div>
+          <input type="range" id="compareSlider" min="0" max="100" value="50" />
+          <span class="tag tag-before">قبل</span><span class="tag tag-after">بعد</span>
+        </div>
+        <p class="muted small" id="resultNote"></p>
+        <a class="btn secondary" id="downloadResult" download="dari-ar-preview.png">⬇️ تحميل الصورة</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="muted small center">MVP تجريبي — البيانات والمحلات افتراضية. © داري AR</footer>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
