@@ -24,6 +24,6 @@ export const api = {
   catalog: () => call('/api/catalog'),
   quota: () => call('/api/quota'),
   resetQuota: () => call('/api/quota/reset', { method: 'POST' }),
-  stage: (furnitureId, compositeImage) =>
-    call('/api/stage', { method: 'POST', body: JSON.stringify({ furnitureId, compositeImage }) }),
+  // payload: { furnitureId, compositeImage, roomImage, spriteImage, placement, canvas }
+  stage: (payload) => call('/api/stage', { method: 'POST', body: JSON.stringify(payload) }),
 };

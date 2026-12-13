@@ -29,7 +29,7 @@ async function init() {
 function renderMode() {
   const b = $('modeBadge');
   if (state.config.mockMode) { b.textContent = '🧪 وضع المحاكاة (MOCK)'; b.className = 'badge mock'; }
-  else { b.textContent = '🤖 AI مفعّل'; b.className = 'badge live'; }
+  else { b.textContent = `🤖 AI مفعّل: ${state.config.aiProvider}`; b.className = 'badge live'; }
 }
 
 function renderQuota() {
@@ -146,14 +146,19 @@ async function generate() {
   try {
     const before = stager.exportRoomOnly();
     const composite = stager.exportComposite();
-    const res = await api.stage($('stagingFurniture').value, composite);
+    const res = await api.stage({
+      furnitureId: $('stagingFurniture').value,
+      compositeImage: composite,
+      roomImage: before,
+      ...stager.exportSprite(),
+    });
     state.quota = res.quota;
     $('beforeImg').src = before;
     $('afterImg').src = res.resultDataUrl;
     $('downloadResult').href = res.resultDataUrl;
     $('resultNote').textContent = (res.mode === 'mock'
       ? '🧪 وضع المحاكاة: الصورة "بعد" هي دمج تقريبي محلي بالمقاس الحقيقي (بدون AI). فعّل مفتاح API للحصول على دمج واقعي. '
-      : '🤖 تم الدمج بالذكاء الاصطناعي. ') + res.disclaimer;
+      : `🤖 تم الدمج بالذكاء الاصطناعي (${res.provider}). `) + res.disclaimer;
     $('compareWrap').classList.remove('hidden');
     setCompare(50);
     status.textContent = '✅ تمت المعاينة';

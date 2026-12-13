@@ -78,6 +78,16 @@ export class RoomStager {
     return url;
   }
 
+  // Transparent furniture image + its rect in room pixels (for Photoroom placement).
+  exportSprite() {
+    const r = this.spriteRect();
+    return {
+      spriteImage: this.sprite.dataUrl,
+      placement: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) },
+      canvas: { width: this.canvas.width, height: this.canvas.height },
+    };
+  }
+
   exportRoomOnly() {
     const c = document.createElement('canvas');
     c.width = this.canvas.width; c.height = this.canvas.height;
