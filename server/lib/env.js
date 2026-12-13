@@ -28,11 +28,14 @@ function getConfig() {
     aiProvider: (process.env.AI_PROVIDER || 'openai').toLowerCase(),
     openaiApiKey: process.env.OPENAI_API_KEY || '',
     openaiImageModel: process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1',
+    photoroomApiKey: process.env.PHOTOROOM_API_KEY || '',
+    photoroomShadow: process.env.PHOTOROOM_SHADOW_MODE || 'ai.auto-with-overrides',
     maxUploadMb: parseInt(process.env.MAX_UPLOAD_MB || '8', 10),
   };
-  // Safety: without a key we always fall back to mock mode.
-  if (!cfg.mockMode && !cfg.openaiApiKey) {
-    console.warn('[config] MOCK_MODE=false but OPENAI_API_KEY is empty -> forcing mock mode.');
+  // Safety: without a key for the chosen provider we always fall back to mock mode.
+  const keyFor = { openai: cfg.openaiApiKey, photoroom: cfg.photoroomApiKey };
+  if (!cfg.mockMode && !keyFor[cfg.aiProvider]) {
+    console.warn(`[config] MOCK_MODE=false but no API key for AI_PROVIDER=${cfg.aiProvider} -> forcing mock mode.`);
     cfg.mockMode = true;
   }
   return cfg;

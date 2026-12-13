@@ -1,14 +1,10 @@
-// AI Room Staging service.
-// - Mock mode: no network call. Returns the client's rough composite (canvas overlay)
-//   so the whole flow (quota, before/after) works with zero API keys.
-// - Real mode: sends the rough composite to an image-edit model which blends the
-//   furniture realistically (lighting, shadows, perspective). Keys never leave the server.
-
-function dataUrlToBuffer(dataUrl) {
-  const m = /^data:(image\/[a-zA-Z+]+);base64,(.+)$/.exec(dataUrl || '');
-  if (!m) throw new Error('INVALID_IMAGE');
-  return { mime: m[1], buffer: Buffer.from(m[2], 'base64') };
-}
+// AI Room Staging service — routes to the configured provider.
+// - mock:      no network call; returns the client's rough composite (works with zero keys).
+// - photoroom: Photoroom v2/edit — furniture sprite placed on the room photo with an AI shadow.
+// - openai:    image edit model refines the rough composite (lighting, shadows, perspective).
+// Keys are read from .env on the server and never sent to the browser.
+const { dataUrlToBuffer } = require('./imageUtils');
+const { stageWithPhotoroom } = require('./providers/photoroom');
 
 function buildPrompt(item) {
   const d = item.dimensionsCm;
@@ -34,25 +30,40 @@ async function stageWithOpenAI({ compositeDataUrl, item, config }) {
     body: form,
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const msg = json?.error?.message || `HTTP ${res.status}`;
-    throw new Error(`AI_PROVIDER_ERROR: ${msg}`);
-  }
+  if (!res.ok) throw new Error(`AI_PROVIDER_ERROR: ${json?.error?.message || `HTTP ${res.status}`}`);
   const b64 = json?.data?.[0]?.b64_json;
   if (!b64) throw new Error('AI_PROVIDER_ERROR: empty response');
   return `data:image/png;base64,${b64}`;
 }
 
-async function stageRoom({ compositeDataUrl, item, config }) {
+/**
+ * @param {object} p
+ * @param {string} p.compositeDataUrl  rough composite (room + furniture), used by mock/openai
+ * @param {string} p.roomDataUrl       room photo only, used by photoroom
+ * @param {string} p.spriteDataUrl     transparent furniture image, used by photoroom
+ * @param {{x:number,y:number,w:number,h:number}} p.placement  furniture rect in room pixels
+ * @param {{width:number,height:number}} p.canvas             room image size in pixels
+ */
+async function stageRoom({ compositeDataUrl, roomDataUrl, spriteDataUrl, placement, canvas, item, config }) {
   if (!compositeDataUrl) throw new Error('INVALID_IMAGE');
   dataUrlToBuffer(compositeDataUrl); // validates format
+
   if (config.mockMode) {
     await new Promise((r) => setTimeout(r, 600)); // simulate latency
-    return { mode: 'mock', resultDataUrl: compositeDataUrl, prompt: buildPrompt(item) };
+    return { mode: 'mock', provider: 'mock', resultDataUrl: compositeDataUrl, prompt: buildPrompt(item) };
   }
-  if (config.aiProvider !== 'openai') throw new Error(`UNSUPPORTED_PROVIDER: ${config.aiProvider}`);
-  const resultDataUrl = await stageWithOpenAI({ compositeDataUrl, item, config });
-  return { mode: 'live', resultDataUrl };
+  switch (config.aiProvider) {
+    case 'photoroom':
+      if (!roomDataUrl || !spriteDataUrl || !placement || !canvas) throw new Error('INVALID_IMAGE');
+      return {
+        mode: 'live', provider: 'photoroom',
+        resultDataUrl: await stageWithPhotoroom({ roomDataUrl, spriteDataUrl, placement, canvas, config }),
+      };
+    case 'openai':
+      return { mode: 'live', provider: 'openai', resultDataUrl: await stageWithOpenAI({ compositeDataUrl, item, config }) };
+    default:
+      throw new Error(`UNSUPPORTED_PROVIDER: ${config.aiProvider}`);
+  }
 }
 
 module.exports = { stageRoom, buildPrompt, dataUrlToBuffer };

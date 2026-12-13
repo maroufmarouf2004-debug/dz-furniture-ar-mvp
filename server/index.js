@@ -99,14 +99,22 @@ function createServer(config = getConfig(), quota = new QuotaService({ limit: co
         return sendJson(res, 200, quota.reset(clientIdOf(req)));
       }
       if (req.method === 'POST' && p === '/api/stage') {
-        const body = await readBody(req, config.maxUploadMb * 1024 * 1024 * 1.4);
+        const body = await readBody(req, config.maxUploadMb * 1024 * 1024 * 3); // 3 images (composite, room, sprite)
         const item = loadCatalog().items.find((i) => i.id === body.furnitureId);
         if (!item) return sendJson(res, 400, { error: 'UNKNOWN_FURNITURE' });
         const cid = clientIdOf(req);
         const after = quota.consume(cid);
         if (!after) return sendJson(res, 402, { error: 'QUOTA_EXCEEDED', quota: quota.status(cid) });
         try {
-          const result = await stageRoom({ compositeDataUrl: body.compositeImage, item, config });
+          const result = await stageRoom({
+            compositeDataUrl: body.compositeImage,
+            roomDataUrl: body.roomImage,
+            spriteDataUrl: body.spriteImage,
+            placement: body.placement,
+            canvas: body.canvas,
+            item,
+            config,
+          });
           return sendJson(res, 200, {
             ...result,
             quota: after,
@@ -114,7 +122,7 @@ function createServer(config = getConfig(), quota = new QuotaService({ limit: co
           });
         } catch (e) {
           quota.refund(cid);
-          const status = e.message === 'INVALID_IMAGE' ? 400 : 502;
+          const status = ['INVALID_IMAGE', 'INVALID_PLACEMENT'].includes(e.message) ? 400 : 502;
           return sendJson(res, status, { error: e.message, quota: quota.status(cid) });
         }
       }
