@@ -8,7 +8,9 @@ catalog grid  ── GET /api/catalog ──────▶ data/catalog.json
 room photo + furniture sprite (canvas)
    └─ composite.jpg ── POST /api/stage ─▶ quota.consume(clientId)
                                           ├─ MOCK_MODE → return composite
-                                          └─ LIVE ──────── images/edits ───────▶ OpenAI
+                                          ├─ photoroom ──── v2/edit (sprite +   ─▶ Photoroom
+                                          │                 room + margins)
+                                          └─ openai ─────── images/edits ───────▶ OpenAI
                                              (key from .env, server only)  ◀──── PNG
    ◀── { resultDataUrl, quota, disclaimer }
 before/after slider

@@ -58,8 +58,8 @@ npm start                   # أو: node server/index.js
 
 | | `MOCK_MODE=true` (افتراضي) | `MOCK_MODE=false` |
 |---|---|---|
-| مفتاح API | غير مطلوب | `OPENAI_API_KEY` مطلوب |
-| صورة "بعد" | دمج محلي بالمقاس الحقيقي + ظل تقريبي | دمج واقعي بالذكاء الاصطناعي (إضاءة، ظلال، منظور) |
+| مفتاح API | غير مطلوب | مفتاح المزوّد المختار في `AI_PROVIDER` |
+| صورة "بعد" | دمج محلي بالمقاس الحقيقي + ظل تقريبي | Photoroom: وضع القطعة في مكانها بالضبط مع ظل AI · OpenAI: دمج واقعي كامل |
 | عداد المعاينات | مفعّل | مفعّل |
 | إعادة ضبط العداد | متاحة (للتجربة) | معطلة |
 
@@ -67,13 +67,29 @@ npm start                   # أو: node server/index.js
 - المعاينة ثلاثية الأبعاد **لا تستهلك أي رصيد** في كلا الوضعين.
 - عند فشل استدعاء AI تُعاد المعاينة للمستخدم (refund) تلقائياً.
 
-### تفعيل الذكاء الاصطناعي
+### تفعيل الذكاء الاصطناعي — Photoroom (الافتراضي)
 ```env
 MOCK_MODE=false
-OPENAI_API_KEY=sk-...
-OPENAI_IMAGE_MODEL=gpt-image-1
+AI_PROVIDER=photoroom
+PHOTOROOM_API_KEY=...
 ```
-الخادم يرسل الصورة المدمجة تقريبياً إلى `images/edits` مع تعليمات تحافظ على الغرفة وتُبقي المقاسات الحقيقية. المفتاح **لا يغادر الخادم أبداً** ولا يظهر في `/api/config`.
+الخادم يرسل إلى `POST https://image-api.photoroom.com/v2/edit`:
+- `imageFile` = صورة القطعة الشفافة (مرسومة بالمقاس الحقيقي)
+- `background.imageFile` = صورة الغرفة
+- `marginLeft/Right/Top/Bottom` = المكان الذي سحب إليه المستخدم القطعة بالبكسل، مع `verticalAlignment=bottom`
+- `shadow.mode=ai.auto-with-overrides` = ظل واقعي يثبّت القطعة على الأرض
+
+> مفاتيح Photoroom التجريبية (`sandbox_...`) مجانية لكنها تضيف علامة مائية "Photoroom". مفتاح الإنتاج يزيلها.
+
+### بديل — OpenAI
+```env
+MOCK_MODE=false
+AI_PROVIDER=openai
+OPENAI_API_KEY=sk-...
+```
+يرسل الخادم الصورة المدمجة تقريبياً إلى `images/edits` لتحسين الإضاءة والمنظور.
+
+في كل الحالات المفتاح **لا يغادر الخادم أبداً** ولا يظهر في `/api/config`. إذا غاب مفتاح المزوّد يعود الخادم لوضع المحاكاة.
 
 ---
 
@@ -85,7 +101,9 @@ dz-furniture-ar-mvp/
 │   ├── index.js                # خادم HTTP + الـ API + تقديم الواجهة
 │   ├── lib/env.js              # قراءة .env والإعدادات
 │   └── services/
-│       ├── aiStaging.js        # خدمة دمج الصور (Mock / OpenAI)
+│       ├── aiStaging.js        # توجيه طلب الدمج: Mock / Photoroom / OpenAI
+│       ├── imageUtils.js
+│       ├── providers/photoroom.js  # تكامل Photoroom v2/edit
 │       └── quota.js            # عداد المعاينات المجانية (من جهة الخادم)
 ├── data/
 │   └── catalog.json            # كتالوج تجريبي: 8 قطع أثاث جزائرية
@@ -117,7 +135,7 @@ dz-furniture-ar-mvp/
 | `GET /api/catalog/:id` | قطعة واحدة |
 | `GET /api/quota` | المعاينات المتبقية للمستخدم (ترويسة `X-Client-Id`) |
 | `POST /api/quota/reset` | إعادة الضبط (وضع المحاكاة فقط) |
-| `POST /api/stage` | `{ furnitureId, compositeImage }` ← `{ mode, resultDataUrl, quota, disclaimer }` — يرجع `402` عند نفاد الحصة |
+| `POST /api/stage` | `{ furnitureId, compositeImage, roomImage, spriteImage, placement, canvas }` ← `{ mode, resultDataUrl, quota, disclaimer }` — يرجع `402` عند نفاد الحصة |
 
 ---
 
