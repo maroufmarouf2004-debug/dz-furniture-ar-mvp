@@ -21,10 +21,18 @@ const demoQuota = () => {
 };
 const demo = {
   config: async () => ({ mockMode: true, freePreviews: DEMO_LIMIT, aiProvider: 'mock', staticDemo: true }),
+  // APK / build dir bundles the catalog next to index.html (data/catalog.json);
+  // the raw.githack demo serves public/, so the repo copy is one level up.
   catalog: async () => {
-    const res = await fetch('../data/catalog.json');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
+    let lastErr;
+    for (const url of ['data/catalog.json', '../data/catalog.json']) {
+      try {
+        const res = await fetch(url);
+        if (res.ok) { const body = await res.json(); if (body && Array.isArray(body.items)) return body; }
+        lastErr = new Error(`HTTP ${res.status}`);
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('CATALOG_UNAVAILABLE');
   },
   quota: async () => demoQuota(),
   resetQuota: async () => { localStorage.removeItem(DEMO_QUOTA_KEY); return demoQuota(); },
@@ -37,8 +45,26 @@ const demo = {
   },
 };
 
+// Optional remote backend (e.g. for the Android app): set once with ?api=https://my-server.example
+// or from the in-app settings. Empty = same origin as the page.
+const BASE_KEY = 'dari-ar-api-base';
+const normBase = (u) => (u ? String(u).trim().replace(/\/+$/, '') + '/' : '');
+export function getApiBase() {
+  try {
+    const q = new URLSearchParams(location.search).get('api');
+    if (q !== null) setApiBase(q);
+  } catch { /* ignore */ }
+  return localStorage.getItem(BASE_KEY) || '';
+}
+export function setApiBase(url) {
+  const b = normBase(url);
+  if (b) localStorage.setItem(BASE_KEY, b); else localStorage.removeItem(BASE_KEY);
+  return b;
+}
+const BASE = getApiBase();
+
 async function call(path, opts = {}) {
-  const res = await fetch(path, {
+  const res = await fetch(BASE + path, {
     ...opts,
     headers: { 'Content-Type': 'application/json', 'X-Client-Id': clientId(), ...(opts.headers || {}) },
   });
@@ -59,7 +85,10 @@ const server = {
 // Probe the backend once; switch to the static demo if it is not there.
 async function detectBackend() {
   try {
-    const res = await fetch('api/health', { headers: { 'X-Client-Id': clientId() } });
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const t = ctl && setTimeout(() => ctl.abort(), 5000);
+    const res = await fetch(BASE + 'api/health', { headers: { 'X-Client-Id': clientId() }, signal: ctl?.signal });
+    if (t) clearTimeout(t);
     const body = await res.json();
     demoMode = !(res.ok && body && body.ok);
   } catch { demoMode = true; }
@@ -67,6 +96,7 @@ async function detectBackend() {
 const ready = detectBackend();
 const route = (name) => async (...args) => { await ready; return (demoMode ? demo : server)[name](...args); };
 
+export const isDemo = async () => { await ready; return demoMode; };
 export const api = {
   config: route('config'), catalog: route('catalog'), quota: route('quota'),
   resetQuota: route('resetQuota'), stage: route('stage'),

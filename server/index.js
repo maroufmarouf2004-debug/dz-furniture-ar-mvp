@@ -17,6 +17,7 @@ const MIME = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json',
   '.usdz': 'model/vnd.usdz+zip', '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json',
 };
 
 function loadCatalog() {
@@ -65,8 +66,16 @@ function serveStatic(req, res, urlPath) {
 
 function createServer(config = getConfig(), quota = new QuotaService({ limit: config.freePreviews })) {
   return http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://localhost');
+    // collapse leading slashes: "//x" would otherwise parse as a host and crash the server
+    const url = new URL(String(req.url || '/').replace(/^\/+/, '/'), 'http://localhost');
     const p = url.pathname;
+    // CORS for the API, so the Android app (https://localhost) or another static host can use this server.
+    if (p.startsWith('/api/')) {
+      res.setHeader('Access-Control-Allow-Origin', process.env.CORS_ORIGIN || '*');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Client-Id');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    }
     try {
       if (req.method === 'GET' && p === '/api/health') {
         return sendJson(res, 200, { ok: true, mockMode: config.mockMode });
