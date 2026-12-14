@@ -1,0 +1,11 @@
+{
+  "appId": "dz.dari.ar",
+  "appName": "داري AR",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0d0d0f"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

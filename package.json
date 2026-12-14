@@ -1,13 +1,23 @@
 {
   "name": "dz-furniture-ar-mvp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "داري AR — MVP لمعاينة الأثاث الجزائري داخل الغرف بالجمع بين 3D/AR وتعديل الصور بالذكاء الاصطناعي",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "build:web": "node scripts/build-web.js",
+    "android:add": "npx cap add android && node scripts/patch-android.js",
+    "android:sync": "node scripts/build-web.js && npx cap sync android"
   },
-  "engines": { "node": ">=18" },
-  "license": "MIT"
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  }
 }

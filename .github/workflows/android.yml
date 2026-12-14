@@ -1,0 +1,81 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      - name: Prepare web root (public/ + catalog -> www/)
+        run: node scripts/build-web.js
+
+      - name: Generate Android project (Capacitor)
+        run: |
+          npx cap add android
+          node scripts/patch-android.js
+          npx cap sync android
+          grep -n "CAMERA\|hardware.camera" android/app/src/main/AndroidManifest.xml
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          mkdir -p ../dist
+          cp app/build/outputs/apk/debug/app-debug.apk ../dist/DariAR-debug.apk
+          ls -la ../dist
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DariAR-debug-apk
+          path: dist/DariAR-debug.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-v${{ github.run_number }}
+          name: داري AR — APK v${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          files: dist/DariAR-debug.apk
+          body: |
+            نسخة Android تجريبية (debug) من داري AR — البناء رقم ${{ github.run_number }} (commit ${{ github.sha }}).
+
+            - تعمل في **وضع العرض التجريبي**: الكتالوج + 3D + الكاميرا + ملاءمة الغرفة + دمج تقريبي محلي (بدون AI).
+            - لا يحتوي التطبيق على أي مفتاح API. للدمج بالذكاء الاصطناعي: الإعدادات ⚙️ ← عنوان خادم HTTPS.
+            - التثبيت: نزّل `DariAR-debug.apk` ثم اسمح بالتثبيت من مصادر غير معروفة.
+
+            ⚠️ المعاينة تقريبية لأغراض التصور فقط.
