@@ -17,7 +17,7 @@ before/after slider
 ```
 
 ## Design decisions
-- **Zero dependencies.** Node's built-in `http` and `fetch`; frontend is plain ES modules with CDN imports. `npm start` works right after cloning.
+- **Zero dependencies.** Node's built-in `http` and `fetch`; frontend is plain ES modules; three.js, model-viewer and the fonts are vendored in `public/vendor/` (no CDN, works offline). `npm start` works right after cloning; `npm ci` is only needed for the Capacitor Android build.
 - **3D is free, AI is metered.** Size checking (the main buying question) never costs credits. Only the realistic photo merge consumes the quota.
 - **True scale everywhere.** Procedural meshes are built from `dimensionsCm`; the staging sprite is rendered with an orthographic camera so its pixel width maps linearly to centimeters, then scaled by the wall width the user enters.
 - **Composite-then-refine.** The client produces a correctly-scaled rough composite; the AI only refines realism. This keeps placement and proportions under user control and makes mock mode a faithful stand-in.
