@@ -1,11 +1,15 @@
-// Camera mode: live rear camera as background + the procedural 3D furniture on a transparent
-// three.js canvas. One finger drags, two fingers pinch-scale and rotate (mouse: drag / wheel / buttons).
+// Camera mode: live rear camera as background + the furniture on top. Default is the photographic
+// cutout (product photo with contact/drop shadow and light matching, drawn on a 2D canvas); a 3D toggle
+// switches to the PBR procedural model (true 3D rotation). Both share one floor anchor, so one finger
+// drags, two fingers pinch-scale (and rotate in 3D); the rotate buttons mirror the photo.
 // capture() flattens camera frame + furniture into images for the staging (before/after) flow.
 // When getUserMedia is missing or denied, a photo picked with <input capture="environment"> is used instead.
 import * as THREE from 'three';
-import { buildFurniture } from './viewer3d.js';
+import { buildFurniture, setupRenderer, roomEnvironment, keyLight, disposeObject } from './viewer3d.js';
+import { loadCutout, cutoutSpanM, analyzeLight, drawFurniture, matchCutout } from './realism.js';
 
-const TILT = THREE.MathUtils.degToRad(16); // camera looks slightly down at the floor
+const TILT = THREE.MathUtils.degToRad(16);
+const FLOOR_LINE = 0.86; // default base position, fraction of the frame height // camera looks slightly down at the floor
 
 export class CameraMode {
   constructor({ stage, video, photo, overlay, onStatus }) {
@@ -13,18 +17,20 @@ export class CameraMode {
     this.onStatus = onStatus || (() => {});
     this.stream = null; this.source = null; // 'video' | 'photo' | null
     this.viewWidthCm = 300;                  // real width that the screen width represents
-    this.userScale = 1; this.userRot = 0;
+    this.userScale = 1; this.userRot = 0; this.flip = false;
+    this.mode = 'photo';                     // 'photo' (cutout) | '3d'
+    this.cutout = null; this.light = null;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer = setupRenderer(new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }));
     this.renderer.setClearColor(0x000000, 0);
-    this.renderer.shadowMap.enabled = true;
     overlay.appendChild(this.renderer.domElement);
+    this.photoCanvas = document.createElement('canvas');
+    this.photoCanvas.className = 'cam-photo-layer';
+    overlay.appendChild(this.photoCanvas);
 
     this.scene = new THREE.Scene();
-    this.scene.add(new THREE.HemisphereLight(0xfff6e8, 0x6b5a48, 1.25));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-    sun.position.set(2, 6, 4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+    this.scene.environment = roomEnvironment(this.renderer);
+    const sun = keyLight(1.4);
     Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 30 });
     this.sun = sun; this.scene.add(sun, sun.target);
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity: 0.35 }));
@@ -44,25 +50,53 @@ export class CameraMode {
     loop();
   }
 
-  setItem(item) {
-    if (this.object) this.anchor.remove(this.object);
+  async setItem(item) {
+    if (this.object) { this.anchor.remove(this.object); disposeObject(this.object); }
     this.item = item;
     this.object = buildFurniture(item);
     this.object.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     this.anchor.add(this.object);
+    this.cutout = null;
     this.resetPlacement();
+    const cut = await loadCutout(item);
+    if (this.item === item) { this.cutout = cut; this._syncMode(); this.render(); }
+  }
+
+  setMode(mode) { this.mode = mode === '3d' ? '3d' : 'photo'; this._syncMode(); this.render(); return this.mode; }
+  usingPhoto() { return this.mode === 'photo' && !!this.cutout; }
+  _syncMode() {
+    const photo = this.usingPhoto();
+    this.object.visible = !photo; this.shadow.visible = !photo;
+    this.photoCanvas.style.display = photo ? 'block' : 'none';
   }
 
   setViewWidth(cm) { this.viewWidthCm = Math.max(80, Number(cm) || 300); this.resize(); }
-  resetPlacement() { this.userScale = 1; this.userRot = 0; this.anchor.position.set(0, 0, 0.6); this._apply(); }
-  rotateBy(deg) { this.userRot += THREE.MathUtils.degToRad(deg); this._apply(); }
+  // Default: base centred, on the floor line in the lower third of the frame.
+  resetPlacement() {
+    this.userScale = 1; this.userRot = 0; this.flip = false;
+    const p = this.camera && this._floorAtNdc(0, -(FLOOR_LINE * 2 - 1));
+    if (p) this.anchor.position.set(0, 0, THREE.MathUtils.clamp(p.z, -20, 4)); else this.anchor.position.set(0, 0, 0.6);
+    this._apply();
+  }
+  _floorAtNdc(x, y) {
+    this.camera.updateMatrixWorld();
+    this.ray.setFromCamera(new THREE.Vector2(x, y), this.camera);
+    const p = new THREE.Vector3();
+    return this.ray.ray.intersectPlane(this.ground, p) ? p : null;
+  }
+  rotateBy(deg) {
+    if (this.usingPhoto()) { this.flip = !this.flip; this.render(); return; } // a photo can only be mirrored
+    this.userRot += THREE.MathUtils.degToRad(deg); this._apply();
+  }
   scaleBy(f) { this.userScale = THREE.MathUtils.clamp(this.userScale * f, 0.3, 3); this._apply(); }
-  _apply() { this.anchor.rotation.y = this.userRot; this.anchor.scale.setScalar(this.userScale); }
+  _apply() { this.anchor.rotation.y = this.userRot; this.anchor.scale.setScalar(this.userScale); this.render?.(); }
 
   resize() {
     const w = this.stage.clientWidth || 360, h = this.stage.clientHeight || 640;
     this.renderer.setSize(w, h, false);
     Object.assign(this.renderer.domElement.style, { width: '100%', height: '100%' });
+    const pr = Math.min(window.devicePixelRatio || 1, 2);
+    this.photoCanvas.width = Math.round(w * pr); this.photoCanvas.height = Math.round(h * pr);
     // Orthographic: the screen width always maps to viewWidthCm, so the furniture is true-to-scale
     // relative to a wall that fills the screen width.
     const vw = this.viewWidthCm / 100, vh = vw * (h / w);
@@ -75,10 +109,41 @@ export class CameraMode {
     const shift = vh * 0.22; // move the view up so y=0 lands in the lower part of the frame
     this.camera.top += shift; this.camera.bottom += shift;
     this.camera.updateProjectionMatrix();
+    if (!this._placed && this.object) { this._placed = true; this.resetPlacement(); }
     this.render();
   }
 
-  render() { this.renderer.render(this.scene, this.camera); }
+  render() {
+    if (!this.camera || !this.photoCanvas) return;
+    this.renderer.render(this.scene, this.camera);
+    if (this.usingPhoto()) {
+      const c = this.photoCanvas, ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      const src = this._sourceEl();
+      if (src && !this.light) this._refreshLight();
+      drawFurniture(ctx, this.cutout, this.photoRect(c.width, c.height), this.light, { flip: this.flip });
+    }
+  }
+
+  // Screen rect of the cutout in a W×H frame: base centre = projected floor anchor, width = real span.
+  photoRect(W, H) {
+    const p = this.anchor.position.clone().project(this.camera);
+    const bx = (p.x * 0.5 + 0.5) * W, by = (-p.y * 0.5 + 0.5) * H;
+    const pxPerM = W / (this.viewWidthCm / 100);
+    const w = cutoutSpanM(this.item) * pxPerM * this.userScale;
+    const h = w * (this.cutout.naturalHeight / this.cutout.naturalWidth);
+    return { x: bx - w / 2, y: by - h, w, h };
+  }
+
+  _sourceEl() {
+    if (this.source === 'video' && this.video.videoWidth) return { el: this.video, w: this.video.videoWidth, h: this.video.videoHeight };
+    if (this.source === 'photo' && this.photo.naturalWidth) return { el: this.photo, w: this.photo.naturalWidth, h: this.photo.naturalHeight };
+    return null;
+  }
+  _refreshLight() {
+    const s = this._sourceEl();
+    if (s) this.light = analyzeLight(s.el, s.w, s.h);
+  }
 
   // ---- sources ----
   async start() {
@@ -93,6 +158,9 @@ export class CameraMode {
       this.source = 'video';
       this.video.classList.remove('hidden'); this.photo.classList.add('hidden');
       this.onStatus('live');
+      this.light = null;
+      clearInterval(this._lightTimer);
+      this._lightTimer = setInterval(() => { if (this.active && this.source === 'video') this._refreshLight(); }, 1500);
       return 'video';
     } catch (e) {
       console.warn('getUserMedia failed', e);
@@ -114,7 +182,9 @@ export class CameraMode {
     await new Promise((res, rej) => { this.photo.onload = res; this.photo.onerror = rej; this.photo.src = dataUrl; });
     this.source = 'photo';
     this.photo.classList.remove('hidden'); this.video.classList.add('hidden');
+    this.light = null; this._refreshLight();
     this.onStatus('photo');
+    this.render();
   }
 
   // ---- capture ----
@@ -132,7 +202,17 @@ export class CameraMode {
     ctx.drawImage(src, (W - sw * k) / 2, (H - sh * k) / 2, sw * k, sh * k);
     const roomImage = out.toDataURL('image/jpeg', 0.9);
 
-    // furniture alone (no shadow plane) -> sprite + its rect, for providers that place it exactly
+    if (this.usingPhoto()) {
+      // photographic cutout, light-matched to this exact frame
+      const light = analyzeLight(out, W, H);
+      const r = this.photoRect(W, H);
+      drawFurniture(ctx, this.cutout, r, light, { flip: this.flip });
+      const sprite = matchCutout(this.cutout, light, r.w, r.h, { flip: this.flip });
+      const rect = { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) };
+      return { roomImage, compositeImage: out.toDataURL('image/jpeg', 0.9), spriteImage: sprite.toDataURL('image/png'), placement: rect, canvas: { width: W, height: H } };
+    }
+
+    // 3D: furniture alone (no shadow plane) -> sprite + its rect, for providers that place it exactly
     this.shadow.visible = false; this.render();
     const sprite = trimAlpha(this.renderer.domElement, W, H);
     this.shadow.visible = true; this.render();
@@ -175,11 +255,12 @@ export class CameraMode {
         if (f) {
           const p = f.add(g.off);
           this.anchor.position.set(THREE.MathUtils.clamp(p.x, -6, 6), 0, THREE.MathUtils.clamp(p.z, -20, 4));
+          this.render();
         }
       } else if (g.type === 'pinch' && pts.size >= 2) {
         const t = two();
         this.userScale = THREE.MathUtils.clamp(g.s0 * (t.d / Math.max(1, g.d0)), 0.3, 3);
-        this.userRot = g.r0 - (t.a - g.a0);
+        if (!this.usingPhoto()) this.userRot = g.r0 - (t.a - g.a0);
         this._apply();
       }
     });

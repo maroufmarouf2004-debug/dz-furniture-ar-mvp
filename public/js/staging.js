@@ -1,7 +1,11 @@
-// Room staging: places a true-to-scale furniture sprite on a room photo (canvas),
-// then asks the backend to turn the rough composite into a realistic image.
-// In MOCK_MODE the backend returns the composite itself, so no key is needed.
+// Room staging: places a true-to-scale furniture photo cutout on a room photo (canvas) with
+// contact/drop shadows and light matching, then asks the backend to refine the composite.
+// In MOCK_MODE / static demo the composite itself is the result, so no key is needed.
+// Items without a cutout photo fall back to a procedural 3D render.
 import { Viewer3D } from './viewer3d.js';
+import { loadCutout, cutoutSpanM, analyzeLight, drawFurniture, matchCutout, loadImage } from './realism.js';
+
+export const DEFAULT_FLOOR_Y = 0.9; // furniture base sits in the lower third (on the floor, in front of the wall)
 
 export class RoomStager {
   constructor(canvas) {
@@ -9,7 +13,8 @@ export class RoomStager {
     this.ctx = canvas.getContext('2d');
     this.room = null;           // HTMLImageElement
     this.sprite = null;         // { img, realWidthM, widthPx, heightPx }
-    this.pos = { x: 0.5, y: 0.78 }; // bottom-center of furniture, relative to canvas
+    this.pos = { x: 0.5, y: DEFAULT_FLOOR_Y }; // bottom-center of furniture, relative to canvas
+    this.light = null;
     this.wallWidthCm = 400;
     this.tweak = 1;
     this._bindDrag();
@@ -22,12 +27,23 @@ export class RoomStager {
     const scale = Math.min(1, maxW / this.room.naturalWidth);
     this.canvas.width = Math.round(this.room.naturalWidth * scale);
     this.canvas.height = Math.round(this.room.naturalHeight * scale);
+    this.light = analyzeLight(this.room, this.room.naturalWidth, this.room.naturalHeight);
+    this.pos = { x: 0.5, y: DEFAULT_FLOOR_Y };
     this.draw();
   }
 
   async setItem(item) {
-    const snap = Viewer3D.snapshot(item);
-    this.sprite = { ...snap, img: await loadImage(snap.dataUrl) };
+    const token = (this._token = (this._token || 0) + 1);
+    const cut = await loadCutout(item);
+    let sprite;
+    if (cut) {
+      sprite = { img: cut, photo: true, widthPx: cut.naturalWidth, heightPx: cut.naturalHeight, realWidthM: cutoutSpanM(item) };
+    } else {
+      const snap = Viewer3D.snapshot(item);
+      sprite = { ...snap, img: await loadImage(snap.dataUrl) };
+    }
+    if (token !== this._token) return; // a newer selection won
+    this.sprite = sprite;
     this.draw();
   }
 
@@ -56,15 +72,7 @@ export class RoomStager {
     }
     const r = this.spriteRect();
     if (r && this.room) {
-      // soft contact shadow
-      ctx.save();
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.filter = 'blur(8px)';
-      ctx.beginPath();
-      ctx.ellipse(r.x + r.w / 2, r.y + r.h - 4, r.w * 0.48, Math.max(6, r.h * 0.06), 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      ctx.drawImage(this.sprite.img, r.x, r.y, r.w, r.h);
+      drawFurniture(ctx, this.sprite.img, r, this.light);
       if (guides) {
         ctx.strokeStyle = 'rgba(201,169,110,.9)'; ctx.setLineDash([6, 4]); ctx.lineWidth = 2;
         ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.setLineDash([]);
@@ -83,8 +91,9 @@ export class RoomStager {
   // Transparent furniture image + its rect in room pixels (for Photoroom placement).
   exportSprite() {
     const r = this.spriteRect();
+    const matched = matchCutout(this.sprite.img, this.light, r.w, r.h);
     return {
-      spriteImage: this.sprite.dataUrl,
+      spriteImage: matched.toDataURL('image/png'),
       placement: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) },
       canvas: { width: this.canvas.width, height: this.canvas.height },
     };
@@ -121,6 +130,3 @@ export class RoomStager {
 }
 
 function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
-function loadImage(src) {
-  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
-}

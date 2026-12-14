@@ -22,7 +22,10 @@
       "paymentMethods": ["COD", "EDAHABIA", "CIB"],
       "delivery": { "days": "3-6 أيام", "feeDzd": 3500, "assembly": "تركيب مجاني" },
       "model": { "shape": "sofa", "glb": "", "usdz": "" },
-      "image": ""
+      "image": "assets/products/sofa-andalous-3p.webp",
+      "cutout": "assets/products/sofa-andalous-3p-cutout.webp",
+      "cutoutSpanCm": 245,
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
     },
     {
       "id": "sofa-angle-moderne",
@@ -39,7 +42,10 @@
       "paymentMethods": ["COD", "CIB"],
       "delivery": { "days": "5-8 أيام", "feeDzd": 5000, "assembly": "تركيب 2000 دج" },
       "model": { "shape": "sofaL", "glb": "", "usdz": "" },
-      "image": ""
+      "image": "assets/products/sofa-angle-moderne.webp",
+      "cutout": "assets/products/sofa-angle-moderne-cutout.webp",
+      "cutoutSpanCm": 330,
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
     },
     {
       "id": "table-basse-noyer",
@@ -56,7 +62,10 @@
       "paymentMethods": ["COD", "EDAHABIA"],
       "delivery": { "days": "2-4 أيام", "feeDzd": 1500, "assembly": "لا يحتاج تركيب" },
       "model": { "shape": "table", "glb": "", "usdz": "" },
-      "image": ""
+      "image": "assets/products/table-basse-noyer.webp",
+      "cutout": "assets/products/table-basse-noyer-cutout.webp",
+      "cutoutSpanCm": 128,
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
     },
     {
       "id": "meida-ronde",
@@ -73,7 +82,10 @@
       "paymentMethods": ["COD"],
       "delivery": { "days": "4-7 أيام", "feeDzd": 1800, "assembly": "جاهزة" },
       "model": { "shape": "roundTable", "glb": "", "usdz": "" },
-      "image": ""
+      "image": "assets/products/meida-ronde.webp",
+      "cutout": "assets/products/meida-ronde-cutout.webp",
+      "cutoutSpanCm": 84,
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
     },
     {
       "id": "armoire-3-portes",
@@ -90,7 +102,10 @@
       "paymentMethods": ["COD", "EDAHABIA", "CIB"],
       "delivery": { "days": "4-7 أيام", "feeDzd": 4000, "assembly": "تركيب مجاني في الموقع" },
       "model": { "shape": "wardrobe", "glb": "", "usdz": "" },
-      "image": ""
+      "image": "assets/products/armoire-3-portes.webp",
+      "cutout": "assets/products/armoire-3-portes-cutout.webp",
+      "cutoutSpanCm": 160,
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
     },
     {
       "id": "chambre-adulte-complete",
@@ -107,7 +122,10 @@
       "paymentMethods": ["COD", "EDAHABIA", "CIB"],
       "delivery": { "days": "7-12 يوماً", "feeDzd": 8000, "assembly": "تركيب مجاني" },
       "model": { "shape": "bed", "glb": "", "usdz": "" },
-      "image": ""
+      "image": "assets/products/chambre-adulte-complete.webp",
+      "cutout": "assets/products/chambre-adulte-complete-cutout.webp",
+      "cutoutSpanCm": 300,
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
     },
     {
       "id": "bureau-etudiant",
@@ -124,7 +142,10 @@
       "paymentMethods": ["COD", "EDAHABIA", "CIB"],
       "delivery": { "days": "2-5 أيام", "feeDzd": 2000, "assembly": "تركيب 1000 دج" },
       "model": { "shape": "desk", "glb": "", "usdz": "" },
-      "image": ""
+      "image": "assets/products/bureau-etudiant.webp",
+      "cutout": "assets/products/bureau-etudiant-cutout.webp",
+      "cutoutSpanCm": 140,
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
     },
     {
       "id": "meuble-tv",
@@ -141,7 +162,10 @@
       "paymentMethods": ["COD", "CIB"],
       "delivery": { "days": "3-5 أيام", "feeDzd": 2500, "assembly": "تركيب مجاني" },
       "model": { "shape": "tvUnit", "glb": "", "usdz": "" },
-      "image": ""
+      "image": "assets/products/meuble-tv.webp",
+      "cutout": "assets/products/meuble-tv-cutout.webp",
+      "cutoutSpanCm": 194,
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
     }
   ]
 }

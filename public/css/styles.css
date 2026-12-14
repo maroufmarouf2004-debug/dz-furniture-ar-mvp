@@ -151,7 +151,11 @@ input[type=range] { accent-color: var(--gold); width: 100%; }
   aspect-ratio: 1 / 1; display: grid; place-items: center; position: relative;
   background: radial-gradient(70% 60% at 50% 60%, var(--tint, rgba(201, 169, 110, .22)), transparent 70%), linear-gradient(180deg, #1c1a1e, #121114);
 }
-.product-visual img { width: 86%; height: 86%; object-fit: contain; filter: drop-shadow(0 18px 18px rgba(0, 0, 0, .55)); transition: transform .5s var(--ease); }
+.product-visual img { position: relative; z-index: 1; width: 88%; height: 80%; margin-top: 2%; object-fit: contain; filter: drop-shadow(0 10px 8px rgba(0, 0, 0, .45)) drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); transition: transform .5s var(--ease); }
+/* soft floor under the photo cutout: warm spotlight + contact shadow */
+.product-visual.photo { background: radial-gradient(85% 55% at 50% 42%, rgba(255, 244, 226, .13), transparent 72%), radial-gradient(60% 40% at 50% 80%, var(--tint, rgba(201, 169, 110, .18)), transparent 70%), linear-gradient(180deg, #232026, #141316 70%, #100f12); }
+.product-visual.photo::after { content: ''; position: absolute; left: 14%; right: 14%; bottom: 14%; height: 11%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, .7), rgba(0, 0, 0, .35) 55%, transparent); filter: blur(4px); }
 .product:hover .product-visual img { transform: scale(1.04); }
 .product-visual .ph { font-size: 2.6rem; opacity: .6; }
 .product-body { padding: 10px 12px 12px; }
@@ -173,6 +177,16 @@ input[type=range] { accent-color: var(--gold); width: 100%; }
 .viewer-stage { position: relative; overflow: hidden; padding: 0; }
 .three-container, model-viewer { width: 100%; height: min(62vh, 520px); min-height: 320px; display: block;
   background: radial-gradient(80% 70% at 50% 70%, rgba(201, 169, 110, .14), transparent 70%), linear-gradient(180deg, #19171b, #0f0e11); }
+.viewer-stage .seg { position: absolute; top: 12px; left: 12px; z-index: 3; display: flex; padding: 3px; border-radius: 999px; background: rgba(13, 13, 15, .65); border: 1px solid var(--line); backdrop-filter: blur(10px); }
+.seg-btn { appearance: none; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .8rem; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.seg-btn.active { background: linear-gradient(180deg, #e3c88f, #b8955a); color: #1a1408; font-weight: 700; }
+.product-photo { margin: 0; background-color: #d6d3cd; width: 100%; aspect-ratio: 4 / 3.3; max-height: 62vh; display: none; place-items: center; overflow: hidden;
+  background: radial-gradient(70% 60% at 50% 55%, #f0eeea, #cfccc6 75%, #c3c0ba); }
+.product-photo img { width: 100%; height: 100%; object-fit: cover; }
+.viewer-stage[data-mode="photo"] .product-photo { display: grid; }
+.viewer-stage[data-mode="photo"] .three-container, .viewer-stage[data-mode="photo"] model-viewer { display: none !important; }
+.viewer-stage[data-mode="photo"] .three-hint, .viewer-stage[data-mode="3d"] .photo-hint { display: none; }
+.viewer-stage[data-mode="photo"] .dim-overlay { color: var(--ink); }
 .dim-overlay { position: absolute; top: 12px; right: 12px; background: rgba(13, 13, 15, .6); border: 1px solid var(--line); backdrop-filter: blur(10px); padding: 6px 12px; border-radius: 12px; font-size: .8rem; }
 .stage-pill { position: absolute; bottom: 34px; right: 12px; }
 .stage-hint { position: absolute; bottom: 8px; left: 0; right: 0; margin: 0; text-align: center; font-size: .74rem; color: var(--muted); pointer-events: none; }
@@ -198,6 +212,9 @@ body.cam-on footer { display: none; }
 @media (min-width: 900px) { #view-camera.active { top: 120px; left: 50%; transform: translateX(-50%); width: min(480px, 100vw); bottom: 16px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); } .cam-stage { bottom: 0; } }
 .cam-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cam-overlay { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+.cam-overlay canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cam-photo-layer { pointer-events: none; }
+.cam-mode { border: 0; font: inherit; font-weight: 700; min-width: 48px; justify-content: center; cursor: pointer; }
 .cam-top { position: absolute; top: calc(12px + var(--sat)); left: 12px; right: 12px; display: flex; gap: 8px; justify-content: space-between; z-index: 2; }
 .cam-top .select-wrap { border-radius: 14px; flex: 1; min-width: 0; }
 .cam-top select { background: transparent; border: 0; width: 100%; }

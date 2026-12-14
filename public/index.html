@@ -73,12 +73,18 @@
     <!-- ============ 3D viewer ============ -->
     <section class="view" id="view-viewer">
       <div class="viewer-layout">
-        <div class="viewer-stage glass">
+        <div class="viewer-stage glass" id="viewerStage" data-mode="photo">
+          <div class="seg" role="tablist" aria-label="طريقة العرض">
+            <button class="seg-btn active" data-mode="photo" role="tab">صورة المنتج</button>
+            <button class="seg-btn" data-mode="3d" role="tab">عرض 3D</button>
+          </div>
+          <figure class="product-photo" id="productPhoto"><img id="productPhotoImg" alt="" /></figure>
           <div id="threeContainer" class="three-container"></div>
           <model-viewer id="modelViewer" class="hidden" camera-controls auto-rotate ar ar-modes="webxr scene-viewer quick-look" shadow-intensity="1"></model-viewer>
           <div id="dimOverlay" class="dim-overlay"></div>
-          <span class="pill free stage-pill">مجانية — بدون رصيد AI</span>
-          <p class="stage-hint">اسحب للتدوير · إصبعان للتكبير · المربع = 50 سم</p>
+          <span class="pill free stage-pill three-hint">مجانية — بدون رصيد AI</span>
+          <p class="stage-hint photo-hint">صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة تجريبية</p>
+          <p class="stage-hint three-hint">اسحب للتدوير · إصبعان للتكبير · المربع = 50 سم</p>
         </div>
         <div id="itemDetails" class="item-details glass"><p class="muted">اختر قطعة من الكتالوج.</p></div>
       </div>
@@ -93,6 +99,7 @@
 
         <div class="cam-top">
           <div class="select-wrap glass-dark"><select id="camFurniture" aria-label="القطعة"></select></div>
+          <button class="chip glass-dark cam-mode" id="camMode" title="صورة واقعية أو نموذج 3D">3D</button>
           <label class="chip glass-dark" title="العرض الحقيقي الذي يمثله عرض الشاشة">
             ↔ <input type="number" id="camWall" min="80" max="1500" step="10" value="300" /> سم
           </label>

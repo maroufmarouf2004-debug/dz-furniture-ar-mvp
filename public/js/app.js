@@ -6,6 +6,7 @@ import { evaluateFit, FIT_LABELS, FloorPlan, loadRoom, saveRoom, roomWallWidth }
 
 const $ = (id) => document.getElementById(id);
 const fmtDzd = (n) => new Intl.NumberFormat('fr-DZ').format(n) + ' دج';
+const SAMPLE_ROOM_WALL_CM = 480;
 const ICONS = { sofa: '🛋️', table: '☕', wardrobe: '🚪', bedroom: '🛏️', desk: '🖥️', storage: '📺' };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -32,6 +33,7 @@ async function init() {
   selectItem(state.items[0].id, { quiet: true });
   bindEvents();
   const start = (location.hash || '').replace('#', '');
+  if (start === 'viewer') setStageMode('3d');
   if (['catalog', 'viewer', 'camera', 'room'].includes(start)) showView(start);
 }
 
@@ -83,9 +85,9 @@ function fillFilters() {
 }
 
 function makeThumbs() {
-  // True-to-scale procedural renders as product visuals (rendered once, one shared WebGL context).
+  // Product photos (transparent cutouts) for the cards; procedural renders only as a fallback.
   for (const it of state.items) {
-    if (it.image) { state.thumbs[it.id] = it.image; continue; }
+    if (it.cutout || it.image) { state.thumbs[it.id] = it.cutout || it.image; continue; }
     try { state.thumbs[it.id] = Viewer3D.snapshot(it, 260).dataUrl; } catch (e) { console.warn('thumb', it.id, e); }
   }
 }
@@ -107,7 +109,7 @@ function renderCatalog() {
     el.style.setProperty('--i', i++);
     el.style.setProperty('--tint', hexA(it.color, 0.35));
     el.innerHTML = `
-      <div class="product-visual">
+      <div class="product-visual${it.cutout || it.image ? ' photo' : ''}">
         ${state.thumbs[it.id] ? `<img src="${state.thumbs[it.id]}" alt="${esc(it.name)}" loading="lazy" />` : `<span class="ph">${ICONS[it.category] || '🪑'}</span>`}
         ${fit ? `<span class="fit-chip ${fit.status}">${FIT_LABELS[fit.status]}</span>` : ''}
       </div>
@@ -117,7 +119,7 @@ function renderCatalog() {
         <div class="dims">${d.length}×${d.width}×${d.height} سم</div>
         <span class="price">${fmtDzd(it.priceDzd)}</span>
       </div>`;
-    el.onclick = () => { selectItem(it.id); showView('viewer'); };
+    el.onclick = () => { selectItem(it.id); setStageMode('photo'); showView('viewer'); };
     grid.appendChild(el);
   }
   if (!grid.children.length) grid.innerHTML = '<p class="muted">لا توجد قطع مطابقة.</p>';
@@ -152,6 +154,9 @@ function selectItem(id) {
     mv.classList.add('hidden'); $('threeContainer').classList.remove('hidden');
     viewer.show(it);
   }
+  $('productPhotoImg').src = it.image || it.cutout || state.thumbs[it.id] || '';
+  $('productPhotoImg').alt = it.name;
+  if (!it.image && !it.cutout) setStageMode('3d');
   $('dimOverlay').textContent = `الطول ${d.length} · العمق ${d.width} · الارتفاع ${d.height} سم`;
   renderDetails(it);
 
@@ -178,6 +183,7 @@ function renderDetails(it) {
       <dt>التوصيل</dt><dd>${esc(it.delivery.days)} · ${fmtDzd(it.delivery.feeDzd)}</dd>
       <dt>التركيب</dt><dd>${esc(it.delivery.assembly)}</dd>
       <dt>نموذج 3D</dt><dd>${it.model.glb ? 'ملف GLB حقيقي + AR' : 'نموذج إجرائي بالمقاسات الحقيقية'}</dd>
+      ${it.image ? `<dt>الصورة</dt><dd class="muted">${esc(it.imageCredit || 'صورة توضيحية')}</dd>` : ''}
     </dl>
     <div class="detail-actions">
       <button class="btn primary" id="toCamera">📷 جرّبها بالكاميرا</button>
@@ -187,6 +193,13 @@ function renderDetails(it) {
   $('toCamera').onclick = () => showView('camera');
   $('toStaging').onclick = () => { showView('room'); $('staging').scrollIntoView({ behavior: 'smooth' }); };
   $('toPlan').onclick = () => showView('room');
+}
+
+function setStageMode(mode) {
+  const stage = $('viewerStage');
+  stage.dataset.mode = mode;
+  stage.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+  if (mode === '3d') requestAnimationFrame(() => viewer.resize());
 }
 
 // ---------------- room fit ----------------
@@ -323,7 +336,9 @@ function setCompare(v) {
 
 // ---------------- events ----------------
 function bindEvents() {
-  document.querySelectorAll('.tab').forEach((t) => (t.onclick = () => showView(t.dataset.view)));
+  document.querySelectorAll('.tab').forEach((t) => (t.onclick = () => { if (t.dataset.view === 'viewer') setStageMode('3d'); showView(t.dataset.view); }));
+  document.querySelectorAll('#viewerStage .seg-btn').forEach((b) => (b.onclick = () => setStageMode(b.dataset.mode)));
+  $('camMode').onclick = () => { const m = camera.setMode(camera.mode === '3d' ? 'photo' : '3d'); $('camMode').textContent = m === '3d' ? 'صورة' : '3D'; };
   $('filterCategory').onchange = renderCatalog;
   $('filterWilaya').onchange = renderCatalog;
   $('fitOnly').onchange = renderCatalog;
@@ -342,7 +357,12 @@ function bindEvents() {
     const f = e.target.files[0]; if (!f) return;
     try { await stager.setRoom(await readFile(f)); } catch (err) { toast(err.message || 'تعذّر فتح الصورة'); }
   };
-  $('useSampleRoom').onclick = () => stager.setRoom('assets/rooms/sample-room.svg');
+  // The sample photo shows a ~4.8 m wall; use that instead of the user's own wall width.
+  $('useSampleRoom').onclick = async () => {
+    await stager.setRoom('assets/rooms/sample-room.jpg');
+    $('wallWidth').value = SAMPLE_ROOM_WALL_CM; stager.setWallWidth(SAMPLE_ROOM_WALL_CM);
+    $('wallHint').textContent = `الغرفة التجريبية: عرض الحائط الظاهر ≈ ${SAMPLE_ROOM_WALL_CM} سم. اسحب القطعة لتغيير مكانها.`;
+  };
   $('wallWidth').oninput = (e) => stager.setWallWidth(e.target.value);
   $('scaleTweak').oninput = (e) => stager.setTweak(e.target.value);
   $('generateBtn').onclick = generate;
