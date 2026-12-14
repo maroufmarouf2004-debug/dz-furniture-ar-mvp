@@ -126,7 +126,7 @@ function bindEvents() {
     reader.onload = async () => { await stager.setRoom(reader.result); await ensureSprite(); };
     reader.readAsDataURL(f);
   };
-  $('useSampleRoom').onclick = async () => { await stager.setRoom('/assets/rooms/sample-room.svg'); await ensureSprite(); };
+  $('useSampleRoom').onclick = async () => { await stager.setRoom('assets/rooms/sample-room.svg'); await ensureSprite(); };
   $('stagingFurniture').onchange = (e) => stager.setItem(state.items.find((i) => i.id === e.target.value));
   $('wallWidth').oninput = (e) => stager.setWallWidth(e.target.value);
   $('scaleTweak').oninput = (e) => stager.setTweak(e.target.value);
