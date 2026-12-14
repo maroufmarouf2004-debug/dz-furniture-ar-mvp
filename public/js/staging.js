@@ -48,8 +48,10 @@ export class RoomStager {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (this.room) ctx.drawImage(this.room, 0, 0, canvas.width, canvas.height);
     else {
-      ctx.fillStyle = '#e9e4dc'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#888'; ctx.font = '24px sans-serif'; ctx.textAlign = 'center';
+      const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      g.addColorStop(0, '#1a1814'); g.addColorStop(1, '#121113');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'rgba(240,233,220,.55)'; ctx.font = '500 28px Tajawal, system-ui, sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('ارفع صورة غرفتك أو استخدم الغرفة التجريبية', canvas.width / 2, canvas.height / 2);
     }
     const r = this.spriteRect();
@@ -64,7 +66,7 @@ export class RoomStager {
       ctx.restore();
       ctx.drawImage(this.sprite.img, r.x, r.y, r.w, r.h);
       if (guides) {
-        ctx.strokeStyle = 'rgba(11,122,90,.8)'; ctx.setLineDash([6, 4]); ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(201,169,110,.9)'; ctx.setLineDash([6, 4]); ctx.lineWidth = 2;
         ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.setLineDash([]);
       }
     }

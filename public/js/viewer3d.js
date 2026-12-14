@@ -134,10 +134,11 @@ export class Viewer3D {
     sun.position.set(3, 5, 4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
     this.scene.add(sun);
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ opacity: 0.18 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ opacity: 0.45 }));
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
     this.floor = floor;
-    this.grid = new THREE.GridHelper(6, 12, 0x999999, 0xcccccc); // 50 cm squares
+    this.grid = new THREE.GridHelper(6, 12, 0x8a7550, 0x3a332a); // 50 cm squares
+    this.grid.material.transparent = true; this.grid.material.opacity = 0.55;
     this.scene.add(floor, this.grid);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -146,7 +147,11 @@ export class Viewer3D {
 
     new ResizeObserver(() => this.resize()).observe(container);
     this.resize();
-    const loop = () => { this.controls.update(); this.renderer.render(this.scene, this.camera); requestAnimationFrame(loop); };
+    // Render only while visible (saves battery when another tab is shown).
+    const loop = () => {
+      if (container.offsetParent !== null && container.clientWidth > 0) { this.controls.update(); this.renderer.render(this.scene, this.camera); }
+      requestAnimationFrame(loop);
+    };
     loop();
   }
 
@@ -189,12 +194,15 @@ export class Viewer3D {
     cam.lookAt(center);
 
     const wPx = Math.round(viewW * pxPerMeter), hPx = Math.round(viewH * pxPerMeter);
-    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    // One shared offscreen renderer: browsers cap the number of live WebGL contexts.
+    const r = Viewer3D._snapRenderer || (Viewer3D._snapRenderer =
+      new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }));
+    r.setPixelRatio(1);
     r.setSize(wPx, hPx, false);
     r.setClearColor(0x000000, 0);
     r.render(scene, cam);
     const dataUrl = r.domElement.toDataURL('image/png');
-    r.dispose();
+    obj.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     return { dataUrl, widthPx: wPx, heightPx: hPx, metersPerPx: viewW / wPx, realWidthM: viewW };
   }
 }

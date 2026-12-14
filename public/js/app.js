@@ -1,17 +1,22 @@
-import { api } from './api.js';
+import { api, getApiBase, setApiBase } from './api.js';
 import { Viewer3D } from './viewer3d.js';
 import { RoomStager } from './staging.js';
+import { CameraMode } from './camera.js';
+import { evaluateFit, FIT_LABELS, FloorPlan, loadRoom, saveRoom, roomWallWidth } from './roomfit.js';
 
 const $ = (id) => document.getElementById(id);
 const fmtDzd = (n) => new Intl.NumberFormat('fr-DZ').format(n) + ' دج';
 const ICONS = { sofa: '🛋️', table: '☕', wardrobe: '🚪', bedroom: '🛏️', desk: '🖥️', storage: '📺' };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const state = { catalog: null, items: [], selected: null, config: null, quota: null };
-let viewer, stager;
+const state = { catalog: null, items: [], selected: null, config: null, quota: null, room: loadRoom(), thumbs: {}, view: 'catalog' };
+let viewer, stager, camera, plan;
 
 async function init() {
   viewer = new Viewer3D($('threeContainer'));
   stager = new RoomStager($('placementCanvas'));
+  camera = new CameraMode({ stage: $('camStage'), video: $('camVideo'), photo: $('camPhoto'), overlay: $('camOverlay'), onStatus: camStatus });
+  plan = new FloorPlan($('floorPlan'), { onChange: planInfo });
 
   [state.config, state.catalog, state.quota] = await Promise.all([api.config(), api.catalog(), api.quota()]);
   state.items = state.catalog.items;
@@ -20,23 +25,47 @@ async function init() {
   renderQuota();
   $('catalogNote').textContent = state.catalog.note;
   fillFilters();
-  renderCatalog();
-  fillStagingSelect();
-  selectItem(state.items[0].id);
+  fillItemSelects();
+  makeThumbs();
+  fillRoomForm();
+  applyRoom();
+  selectItem(state.items[0].id, { quiet: true });
   bindEvents();
+  const start = (location.hash || '').replace('#', '');
+  if (['catalog', 'viewer', 'camera', 'room'].includes(start)) showView(start);
 }
 
+// ---------------- navigation ----------------
+function showView(view) {
+  if (state.view === 'camera' && view !== 'camera') camera.stop();
+  state.view = view;
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === view));
+  document.body.classList.toggle('cam-on', view === 'camera');
+  history.replaceState(null, '', `#${view}`);
+  if (view === 'camera') startCamera();
+  if (view === 'room') requestAnimationFrame(() => plan.draw());
+  if (view !== 'camera') window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+}
+
+function toast(msg, ms = 2600) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+// ---------------- header ----------------
 function renderMode() {
   const b = $('modeBadge');
-  if (state.config.mockMode) { b.textContent = '🧪 وضع المحاكاة (MOCK)'; b.className = 'badge mock'; }
-  else { b.textContent = `🤖 AI مفعّل: ${state.config.aiProvider}`; b.className = 'badge live'; }
+  if (state.config.mockMode) { b.textContent = state.config.staticDemo ? 'وضع العرض التجريبي' : 'وضع المحاكاة'; b.className = 'badge mock'; }
+  else { b.textContent = `AI مفعّل · ${state.config.aiProvider}`; b.className = 'badge live'; }
 }
 
 function renderQuota() {
   const q = state.quota, b = $('quotaBadge');
-  b.textContent = `المعاينات المجانية: ${q.remaining} / ${q.limit}`;
+  b.textContent = `معاينات: ${q.remaining} / ${q.limit}`;
   b.classList.toggle('empty', q.remaining === 0);
   $('generateBtn').disabled = q.remaining === 0;
+  $('camCapture').disabled = q.remaining === 0;
   if (q.remaining === 0) {
     $('stagingStatus').innerHTML = state.config.mockMode
       ? 'انتهت المعاينات المجانية. <a href="#" id="resetQuota">إعادة ضبط (وضع المحاكاة فقط)</a>'
@@ -46,34 +75,71 @@ function renderQuota() {
   }
 }
 
+// ---------------- catalog ----------------
 function fillFilters() {
   const cats = [...new Map(state.items.map((i) => [i.category, i.categoryLabel]))];
   for (const [v, l] of cats) $('filterCategory').add(new Option(l, v));
   for (const w of [...new Set(state.items.map((i) => i.wilaya))]) $('filterWilaya').add(new Option(w, w));
 }
 
+function makeThumbs() {
+  // True-to-scale procedural renders as product visuals (rendered once, one shared WebGL context).
+  for (const it of state.items) {
+    if (it.image) { state.thumbs[it.id] = it.image; continue; }
+    try { state.thumbs[it.id] = Viewer3D.snapshot(it, 260).dataUrl; } catch (e) { console.warn('thumb', it.id, e); }
+  }
+}
+
+const fitOf = (it) => (state.room ? evaluateFit(it, state.room) : null);
+
 function renderCatalog() {
-  const c = $('filterCategory').value, w = $('filterWilaya').value;
+  const c = $('filterCategory').value, w = $('filterWilaya').value, onlyFit = state.room && $('fitOnly').checked;
   const grid = $('catalogGrid');
   grid.innerHTML = '';
-  for (const it of state.items.filter((i) => (!c || i.category === c) && (!w || i.wilaya === w))) {
+  let i = 0;
+  for (const it of state.items) {
+    if ((c && it.category !== c) || (w && it.wilaya !== w)) continue;
+    const fit = fitOf(it);
+    if (onlyFit && fit && fit.status === 'no') continue;
     const d = it.dimensionsCm;
-    const el = document.createElement('div');
-    el.className = 'item' + (state.selected?.id === it.id ? ' selected' : '');
+    const el = document.createElement('article');
+    el.className = 'product' + (state.selected?.id === it.id ? ' selected' : '');
+    el.style.setProperty('--i', i++);
+    el.style.setProperty('--tint', hexA(it.color, 0.35));
     el.innerHTML = `
-      <div class="swatch" style="background:${it.color}22;border:1px solid ${it.color}55">${ICONS[it.category] || '🪑'}</div>
-      <h3>${it.name}</h3>
-      <div class="price">${fmtDzd(it.priceDzd)}</div>
-      <div class="muted small">${d.length}×${d.width}×${d.height} سم · ${it.wilaya}</div>
-      <div class="tags">${it.paymentMethods.map((p) => `<span>${state.catalog.paymentMethodsLabels[p]}</span>`).join('')}</div>`;
-    el.onclick = () => selectItem(it.id);
+      <div class="product-visual">
+        ${state.thumbs[it.id] ? `<img src="${state.thumbs[it.id]}" alt="${esc(it.name)}" loading="lazy" />` : `<span class="ph">${ICONS[it.category] || '🪑'}</span>`}
+        ${fit ? `<span class="fit-chip ${fit.status}">${FIT_LABELS[fit.status]}</span>` : ''}
+      </div>
+      <div class="product-body">
+        <div class="product-meta">${esc(it.categoryLabel)} · ${esc(it.wilaya)}</div>
+        <h3>${esc(it.name)}</h3>
+        <div class="dims">${d.length}×${d.width}×${d.height} سم</div>
+        <span class="price">${fmtDzd(it.priceDzd)}</span>
+      </div>`;
+    el.onclick = () => { selectItem(it.id); showView('viewer'); };
     grid.appendChild(el);
+  }
+  if (!grid.children.length) grid.innerHTML = '<p class="muted">لا توجد قطع مطابقة.</p>';
+}
+
+function hexA(hex, a) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return `rgba(201,169,110,${a})`;
+  const n = parseInt(m[1], 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+// ---------------- selection (single source of truth) ----------------
+function fillItemSelects() {
+  for (const sel of ['stagingFurniture', 'camFurniture', 'planFurniture']) {
+    for (const it of state.items) $(sel).add(new Option(`${it.name} · ${it.dimensionsCm.length} سم`, it.id));
   }
 }
 
 function selectItem(id) {
   const it = state.items.find((i) => i.id === id);
+  if (!it) return;
   state.selected = it;
+  for (const sel of ['stagingFurniture', 'camFurniture', 'planFurniture']) $(sel).value = it.id;
   renderCatalog();
   const d = it.dimensionsCm;
 
@@ -87,84 +153,164 @@ function selectItem(id) {
     viewer.show(it);
   }
   $('dimOverlay').textContent = `الطول ${d.length} · العمق ${d.width} · الارتفاع ${d.height} سم`;
+  renderDetails(it);
 
+  stager.setItem(it);
+  camera.setItem(it);
+  plan.setItem(it);
+}
+
+function renderDetails(it) {
+  const d = it.dimensionsCm, fit = fitOf(it), labels = state.catalog.paymentMethodsLabels;
   $('itemDetails').innerHTML = `
-    <h3>${it.name}</h3>
-    <p class="muted small">${it.nameFr}</p>
+    <h3>${esc(it.name)}</h3>
+    <p class="fr">${esc(it.nameFr)}</p>
+    <div class="big-price">${fmtDzd(it.priceDzd)}</div>
+    ${fit ? `<p class="fit-line"><span class="fit ${fit.status}">${FIT_LABELS[fit.status]} لغرفتك</span><span class="muted">${esc(fit.reasons.join(' · '))}</span></p>`
+      : '<p class="fit-line muted small">أدخل مقاسات غرفتك في «غرفتي» لمعرفة إن كانت تناسب.</p>'}
     <dl>
-      <dt>السعر</dt><dd class="price">${fmtDzd(it.priceDzd)}</dd>
-      <dt>الفئة</dt><dd>${it.categoryLabel}</dd>
       <dt>الأبعاد</dt><dd>${d.length} × ${d.width} × ${d.height} سم (ط×ع×ا)</dd>
-      <dt>المادة</dt><dd>${it.material}</dd>
-      <dt>المحل / الورشة</dt><dd>${it.shop}</dd>
-      <dt>الولاية</dt><dd>${it.wilaya}</dd>
-      <dt>الدفع</dt><dd>${it.paymentMethods.map((p) => state.catalog.paymentMethodsLabels[p]).join(' · ')}</dd>
-      <dt>التوصيل</dt><dd>${it.delivery.days} · ${fmtDzd(it.delivery.feeDzd)}</dd>
-      <dt>التركيب</dt><dd>${it.delivery.assembly}</dd>
+      <dt>الفئة</dt><dd>${esc(it.categoryLabel)}</dd>
+      <dt>المادة</dt><dd>${esc(it.material)}</dd>
+      <dt>المحل / الورشة</dt><dd>${esc(it.shop)}</dd>
+      <dt>الولاية</dt><dd>${esc(it.wilaya)}</dd>
+      <dt>الدفع</dt><dd>${it.paymentMethods.map((p) => esc(labels[p])).join(' · ')}</dd>
+      <dt>التوصيل</dt><dd>${esc(it.delivery.days)} · ${fmtDzd(it.delivery.feeDzd)}</dd>
+      <dt>التركيب</dt><dd>${esc(it.delivery.assembly)}</dd>
       <dt>نموذج 3D</dt><dd>${it.model.glb ? 'ملف GLB حقيقي + AR' : 'نموذج إجرائي بالمقاسات الحقيقية'}</dd>
     </dl>
-    <button class="btn primary" id="toStaging" style="margin-top:12px">ضعها في غرفتي ↓</button>`;
-  $('toStaging').onclick = () => {
-    $('stagingFurniture').value = it.id;
-    stager.setItem(it);
-    $('staging').scrollIntoView({ behavior: 'smooth' });
-  };
+    <div class="detail-actions">
+      <button class="btn primary" id="toCamera">📷 جرّبها بالكاميرا</button>
+      <button class="btn secondary" id="toStaging">ضعها في صورة غرفتي</button>
+      <button class="btn ghost" id="toPlan">مخطط الغرفة</button>
+    </div>`;
+  $('toCamera').onclick = () => showView('camera');
+  $('toStaging').onclick = () => { showView('room'); $('staging').scrollIntoView({ behavior: 'smooth' }); };
+  $('toPlan').onclick = () => showView('room');
 }
 
-function fillStagingSelect() {
-  for (const it of state.items) $('stagingFurniture').add(new Option(`${it.name} (${it.dimensionsCm.length} سم)`, it.id));
+// ---------------- room fit ----------------
+function fillRoomForm() {
+  const r = state.room; if (!r) return;
+  $('roomLength').value = r.length; $('roomWidth').value = r.width;
+  $('roomCeiling').value = r.ceiling || ''; $('roomWall').value = r.wall || '';
 }
 
-function bindEvents() {
-  $('filterCategory').onchange = renderCatalog;
-  $('filterWilaya').onchange = renderCatalog;
-
-  $('roomUpload').onchange = (e) => {
-    const f = e.target.files[0]; if (!f) return;
-    if (f.size > 8 * 1024 * 1024) return alert('الحد الأقصى 8 ميغابايت');
-    const reader = new FileReader();
-    reader.onload = async () => { await stager.setRoom(reader.result); await ensureSprite(); };
-    reader.readAsDataURL(f);
-  };
-  $('useSampleRoom').onclick = async () => { await stager.setRoom('assets/rooms/sample-room.svg'); await ensureSprite(); };
-  $('stagingFurniture').onchange = (e) => stager.setItem(state.items.find((i) => i.id === e.target.value));
-  $('wallWidth').oninput = (e) => stager.setWallWidth(e.target.value);
-  $('scaleTweak').oninput = (e) => stager.setTweak(e.target.value);
-  $('generateBtn').onclick = generate;
-  $('compareSlider').oninput = (e) => setCompare(e.target.value);
+function applyRoom() {
+  const r = state.room;
+  $('fitOnlyWrap').classList.toggle('hidden', !r);
+  const sum = $('roomSummary');
+  if (r) {
+    const counts = { fits: 0, tight: 0, no: 0 };
+    for (const it of state.items) counts[evaluateFit(it, r).status]++;
+    sum.innerHTML = `<span>غرفتك: <b>${r.length}×${r.width} سم</b>${r.ceiling ? ` · سقف ${r.ceiling}` : ''}${r.wall ? ` · حائط ${r.wall}` : ''}</span>
+      <span><span class="fit fits">${counts.fits} مناسبة</span> <span class="fit tight">${counts.tight} ضيّقة</span> <span class="fit no">${counts.no} لا تناسب</span></span>`;
+    sum.classList.remove('hidden');
+    // auto-size: furniture in the photo / camera overlay is scaled from the wall width
+    const wall = roomWallWidth(r);
+    $('wallWidth').value = wall; stager.setWallWidth(wall);
+    $('camWall').value = wall; camera.setViewWidth(wall);
+    $('wallHint').textContent = `الحجم محسوب تلقائياً من عرض الحائط (${wall} سم) في «ملاءمة حسب الغرفة». صوّر الحائط كاملاً بعرض الصورة، ثم اسحب القطعة.`;
+  } else sum.classList.add('hidden');
+  renderFitList();
+  plan.setRoom(r);
+  if (state.selected) { plan.setItem(state.selected); renderDetails(state.selected); }
+  renderCatalog();
 }
 
-async function ensureSprite() {
-  if (!stager.sprite) await stager.setItem(state.items.find((i) => i.id === $('stagingFurniture').value));
+function renderFitList() {
+  const box = $('fitList');
+  if (!state.room) { box.innerHTML = '<p class="muted small">أدخل طول وعرض الغرفة لمعرفة القطع المناسبة. تُحفظ المقاسات على هذا الجهاز.</p>'; return; }
+  const rows = state.items.map((it) => ({ it, fit: evaluateFit(it, state.room) }))
+    .sort((a, b) => ({ fits: 0, tight: 1, no: 2 }[a.fit.status] - { fits: 0, tight: 1, no: 2 }[b.fit.status]));
+  box.innerHTML = '';
+  for (const { it, fit } of rows) {
+    const row = document.createElement('div');
+    row.className = 'fit-row';
+    row.innerHTML = `<div><b>${esc(it.name)}</b><span class="why">${esc(fit.reasons.join(' · '))}</span></div><span class="fit ${fit.status}">${FIT_LABELS[fit.status]}</span>`;
+    row.onclick = () => { selectItem(it.id); $('floorPlan').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    box.appendChild(row);
+  }
 }
 
+function planInfo(m) {
+  $('planInfo').innerHTML = m.outside
+    ? '<span class="fit no">لا تناسب</span> القطعة أكبر من الغرفة في هذا الاتجاه — جرّب التدوير.'
+    : `<span class="fit ${m.status}">${FIT_LABELS[m.status]}</span> الممر أمام القطعة ${Math.round(m.walkway)} سم · اسحب لتحريكها، نقرتان أو الزر للتدوير 90°.`;
+}
+
+// ---------------- camera ----------------
+async function startCamera() {
+  $('camFallback').classList.add('hidden');
+  if (camera.source === 'photo') { camera.active = true; return; }
+  const ok = await camera.start();
+  if (!ok) $('camFallback').classList.remove('hidden');
+  setTimeout(() => $('camHint').classList.add('fade'), 6000);
+}
+
+function camStatus(s) {
+  const msg = {
+    live: 'الكاميرا تعمل', photo: 'صورة ثابتة',
+    denied: 'تم رفض إذن الكاميرا. اسمح بالكاميرا من إعدادات التطبيق/المتصفح أو التقط صورة بدلاً من ذلك.',
+    unavailable: 'تعذّر تشغيل الكاميرا على هذا الجهاز. التقط صورة لغرفتك بدلاً من ذلك.',
+    unsupported: 'هذا المتصفح لا يدعم الكاميرا المباشرة. التقط صورة لغرفتك بدلاً من ذلك.',
+  }[s] || '';
+  $('camStatus').textContent = ['live', 'photo'].includes(s) ? msg : '';
+  if (!['live', 'photo'].includes(s)) $('camFallbackMsg').textContent = msg;
+}
+
+function readFile(file) {
+  return new Promise((res, rej) => {
+    if (file.size > 12 * 1024 * 1024) return rej(new Error('الحد الأقصى 12 ميغابايت'));
+    const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file);
+  });
+}
+
+async function onCamFile(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { await camera.usePhoto(await readFile(f)); $('camFallback').classList.add('hidden'); }
+  catch (err) { toast(err.message || 'تعذّر فتح الصورة'); }
+}
+
+async function captureCamera() {
+  let shot;
+  try { shot = camera.capture(); } catch { return toast('شغّل الكاميرا أو اختر صورة أولاً'); }
+  $('camStage').classList.remove('flash'); void $('camStage').offsetWidth; $('camStage').classList.add('flash');
+  $('camCapture').disabled = true;
+  toast('⏳ جارٍ تجهيز المعاينة…', 4000);
+  await runStage(shot, 'camera');
+  $('camCapture').disabled = state.quota.remaining === 0;
+}
+
+// ---------------- staging ----------------
 async function generate() {
-  if (!stager.room) return alert('ارفع صورة غرفة أو استخدم الغرفة التجريبية أولاً.');
-  await ensureSprite();
+  if (!stager.room) return toast('ارفع صورة غرفة أو استخدم الغرفة التجريبية أولاً.');
+  if (!stager.sprite) await stager.setItem(state.selected);
+  const shot = { roomImage: stager.exportRoomOnly(), compositeImage: stager.exportComposite(), ...stager.exportSprite() };
+  await runStage(shot, 'photo');
+}
+
+async function runStage(shot, from) {
   const btn = $('generateBtn'), status = $('stagingStatus');
   btn.disabled = true; status.textContent = '⏳ جارٍ توليد المعاينة...';
   try {
-    const before = stager.exportRoomOnly();
-    const composite = stager.exportComposite();
-    const res = await api.stage({
-      furnitureId: $('stagingFurniture').value,
-      compositeImage: composite,
-      roomImage: before,
-      ...stager.exportSprite(),
-    });
+    const res = await api.stage({ furnitureId: state.selected.id, ...shot });
     state.quota = res.quota;
-    $('beforeImg').src = before;
+    $('beforeImg').src = shot.roomImage;
     $('afterImg').src = res.resultDataUrl;
     $('downloadResult').href = res.resultDataUrl;
     $('resultNote').textContent = (res.mode === 'mock'
-      ? '🧪 وضع المحاكاة: الصورة "بعد" هي دمج تقريبي محلي بالمقاس الحقيقي (بدون AI). فعّل مفتاح API للحصول على دمج واقعي. '
-      : `🤖 تم الدمج بالذكاء الاصطناعي (${res.provider}). `) + res.disclaimer;
+      ? 'وضع العرض: الصورة «بعد» دمج تقريبي محلي بالمقاس (بدون AI). '
+      : `تم الدمج بالذكاء الاصطناعي (${res.provider}). `) + res.disclaimer;
     $('compareWrap').classList.remove('hidden');
     setCompare(50);
-    status.textContent = '✅ تمت المعاينة';
+    status.textContent = '✅ تمت المعاينة'; $('toast').classList.remove('show');
+    if (from === 'camera') showView('room');
+    requestAnimationFrame(() => $('compareWrap').scrollIntoView({ behavior: 'smooth', block: 'start' }));
   } catch (e) {
     if (e.body?.quota) state.quota = e.body.quota;
-    status.textContent = e.message === 'QUOTA_EXCEEDED' ? 'انتهت المعاينات المجانية.' : `❌ خطأ: ${e.message}`;
+    const msg = e.message === 'QUOTA_EXCEEDED' ? 'انتهت المعاينات المجانية.' : `❌ خطأ: ${e.message}`;
+    status.textContent = msg; toast(msg);
   } finally {
     renderQuota();
   }
@@ -175,4 +321,48 @@ function setCompare(v) {
   $('beforeImg').style.clipPath = `inset(0 ${100 - v}% 0 0)`;
 }
 
-init().catch((e) => { console.error(e); document.body.insertAdjacentHTML('afterbegin', `<p style="color:red;padding:10px">تعذّر تشغيل التطبيق: ${e.message}</p>`); });
+// ---------------- events ----------------
+function bindEvents() {
+  document.querySelectorAll('.tab').forEach((t) => (t.onclick = () => showView(t.dataset.view)));
+  $('filterCategory').onchange = renderCatalog;
+  $('filterWilaya').onchange = renderCatalog;
+  $('fitOnly').onchange = renderCatalog;
+
+  for (const sel of ['stagingFurniture', 'camFurniture', 'planFurniture']) $(sel).onchange = (e) => selectItem(e.target.value);
+
+  $('roomForm').onsubmit = (e) => {
+    e.preventDefault();
+    const r = saveRoom({ length: $('roomLength').value, width: $('roomWidth').value, ceiling: $('roomCeiling').value, wall: $('roomWall').value });
+    if (!r) return toast('أدخل طول وعرض صحيحين بالسنتيمتر');
+    state.room = r; applyRoom(); toast('تم حفظ مقاسات الغرفة');
+  };
+  $('planRotate').onclick = () => plan.rotate();
+
+  $('roomUpload').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try { await stager.setRoom(await readFile(f)); } catch (err) { toast(err.message || 'تعذّر فتح الصورة'); }
+  };
+  $('useSampleRoom').onclick = () => stager.setRoom('assets/rooms/sample-room.svg');
+  $('wallWidth').oninput = (e) => stager.setWallWidth(e.target.value);
+  $('scaleTweak').oninput = (e) => stager.setTweak(e.target.value);
+  $('generateBtn').onclick = generate;
+  $('compareSlider').oninput = (e) => setCompare(e.target.value);
+
+  $('camWall').oninput = (e) => camera.setViewWidth(e.target.value);
+  $('camFile').onchange = onCamFile;
+  $('camFile2').onchange = onCamFile;
+  $('camRetry').onclick = startCamera;
+  $('camCapture').onclick = captureCamera;
+  $('camRotL').onclick = () => camera.rotateBy(-15);
+  $('camRotR').onclick = () => camera.rotateBy(15);
+  $('camReset').onclick = () => camera.resetPlacement();
+
+  $('openSettings').onclick = () => { $('apiBase').value = getApiBase(); $('settings').showModal(); };
+  $('saveSettings').onclick = () => { setApiBase($('apiBase').value); setTimeout(() => location.reload(), 50); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && state.view === 'camera') camera.stop(); else if (!document.hidden && state.view === 'camera') startCamera(); });
+}
+
+init().catch((e) => {
+  console.error(e);
+  document.body.insertAdjacentHTML('afterbegin', `<p style="color:#e06c5f;padding:10px">تعذّر تشغيل التطبيق: ${esc(e.message)}</p>`);
+});
