@@ -1,4 +1,5 @@
-import { api, getApiBase, setApiBase, getPhotoroomKey, setPhotoroomKey, clearPhotoroomKey, testPhotoroomKey, photoroomErrorAr, isSandboxKey, getMode } from './api.js';
+import { api, getApiBase, setApiBase, getPhotoroomKey, setPhotoroomKey, clearPhotoroomKey, testPhotoroomKey, photoroomErrorAr, isSandboxKey, getMode,
+  getGeminiKey, setGeminiKey, clearGeminiKey, testGeminiKeyNow, geminiErrorAr, enhanceMaxRealism } from './api.js';
 import { Viewer3D } from './viewer3d.js';
 import { RoomStager } from './staging.js';
 import { CameraMode } from './camera.js';
@@ -316,6 +317,8 @@ async function runStage(shot, from) {
     const ai = res.mode !== 'mock';
     $('afterTag').textContent = ai ? 'بعد · نتيجة AI' : 'بعد · دمج تقريبي';
     $('afterTag').classList.toggle('ai', ai);
+    $('afterTag').classList.remove('max');
+    $('downloadResult').setAttribute('download', 'dari-ar-preview.png');
     let note;
     if (res.fallback) note = `⚠️ تعذّر الدمج بالذكاء الاصطناعي: ${res.notice} عُرض بدلاً منه دمج تقريبي محلي (لم تُحتسب معاينة). `;
     else if (!ai) note = 'وضع العرض: الصورة «بعد» دمج تقريبي محلي بالمقاس (بدون AI). ';
@@ -328,12 +331,37 @@ async function runStage(shot, from) {
     if (res.fallback) toast(res.notice, 6000); else $('toast').classList.remove('show');
     if (from === 'camera') showView('room');
     requestAnimationFrame(() => $('compareWrap').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    if ($('maxRealism').checked) await runMaxRealism(shot, res, note);
   } catch (e) {
     if (e.body?.quota) state.quota = e.body.quota;
     const msg = e.message === 'QUOTA_EXCEEDED' ? 'انتهت المعاينات المجانية.' : `❌ خطأ: ${e.message}`;
     status.textContent = msg; toast(msg);
   } finally {
     renderQuota();
+  }
+}
+
+// «واقعية قصوى» (opt-in, experimental): the standard result is already on screen and stays the fallback.
+async function runMaxRealism(shot, standard, standardNote) {
+  const status = $('stagingStatus');
+  status.textContent = '⏳ واقعية قصوى: الذكاء الاصطناعي يعيد رسم القطعة (30–90 ثانية)…';
+  toast('⏳ واقعية قصوى قيد التنفيذ — النتيجة العادية معروضة الآن.', 5000);
+  try {
+    const mr = await enhanceMaxRealism({ shot, standard, item: state.selected });
+    $('afterImg').src = mr.resultDataUrl;
+    $('downloadResult').href = mr.resultDataUrl;
+    $('downloadResult').setAttribute('download', 'dari-ar-max-realism.jpg');
+    $('afterTag').textContent = 'بعد · واقعية قصوى';
+    $('afterTag').classList.add('ai', 'max');
+    $('resultNote').textContent = `واقعية قصوى (تجريبي، Gemini${mr.via === 'server' ? ' عبر الخادم' : ' بمفتاحك'}): أُعيد رسم القطعة بمنظور الغرفة وإضاءتها${mr.roomLocked ? '، وبقيت الغرفة كما هي خارج منطقة القطعة' : ''}. ⚠️ قد يغيّر الذكاء الاصطناعي بعض التفاصيل قليلاً — قارن مع صورة المنتج الأصلية. ${standard.disclaimer}`;
+    status.textContent = '✅ تمت المعاينة (واقعية قصوى)';
+    $('toast').classList.remove('show');
+  } catch (e) {
+    console.warn('[max-realism]', e.code || e.message, e.status || '', e.detail || '');
+    const msg = geminiErrorAr(e);
+    $('resultNote').textContent = `⚠️ تعذّرت «الواقعية القصوى»: ${msg} عُرضت النتيجة العادية. ${standardNote || ''}${standard.disclaimer}`;
+    status.textContent = '⚠️ النتيجة العادية (فشلت الواقعية القصوى)';
+    toast(msg, 7000);
   }
 }
 
@@ -390,10 +418,19 @@ function bindEvents() {
     $('prKey').value = getPhotoroomKey();
     setKeyVisible(false); keyStatus(getPhotoroomKey() ? 'مفتاح محفوظ على هذا الهاتف.' : 'لا يوجد مفتاح محفوظ.');
     syncSandboxNote();
+    $('gmKey').value = getGeminiKey();
+    setGmVisible(false); gmStatus(getGeminiKey() ? 'مفتاح Gemini محفوظ على هذا الهاتف.' : 'لا يوجد مفتاح Gemini محفوظ.');
     $('settings').showModal();
   };
   $('saveSettings').onclick = () => { setApiBase($('apiBase').value); setTimeout(() => location.reload(), 50); };
   bindKeySettings();
+  bindGeminiSettings();
+  const MR_KEY = 'dari-ar-max-realism';
+  $('maxRealism').checked = localStorage.getItem(MR_KEY) === '1';
+  $('maxRealism').onchange = (e) => {
+    localStorage.setItem(MR_KEY, e.target.checked ? '1' : '0');
+    if (e.target.checked && !getGeminiKey() && !state.config?.maxRealism) toast('أضف مفتاح Gemini في الإعدادات ⚙️ لتفعيل الواقعية القصوى.', 5000);
+  };
   document.addEventListener('visibilitychange', () => { if (document.hidden && state.view === 'camera') camera.stop(); else if (!document.hidden && state.view === 'camera') startCamera(); });
 }
 
@@ -436,6 +473,35 @@ function bindKeySettings() {
       keyStatus(msg, 'ok');
     } catch (e) {
       keyStatus(`❌ ${photoroomErrorAr(e)}`, 'err');
+    } finally { btn.disabled = false; }
+  };
+}
+
+// ---------------- settings: user's Gemini key for «واقعية قصوى» (this device only) ----------------
+function gmStatus(msg, kind = '') { const el = $('gmKeyStatus'); el.textContent = msg; el.className = 'small' + (kind ? ` ${kind}` : ''); }
+function setGmVisible(on) { $('gmKey').type = on ? 'text' : 'password'; $('gmKeyToggle').textContent = on ? 'إخفاء' : 'إظهار'; $('gmKeyToggle').setAttribute('aria-pressed', String(on)); }
+function bindGeminiSettings() {
+  $('gmKeyToggle').onclick = () => setGmVisible($('gmKey').type === 'password');
+  $('gmKeySave').onclick = () => {
+    const k = $('gmKey').value.trim();
+    if (!k) return gmStatus('أدخل المفتاح أولاً.', 'err');
+    if (/\s/.test(k) || k.length < 20) return gmStatus('المفتاح يبدو غير صحيح (قصير أو يحتوي مسافات).', 'err');
+    setGeminiKey(k);
+    gmStatus('تم حفظ مفتاح Gemini على هذا الهاتف. فعّل «واقعية قصوى» تحت صورة الغرفة.', 'ok');
+  };
+  $('gmKeyDelete').onclick = () => { clearGeminiKey(); $('gmKey').value = ''; gmStatus('تم حذف مفتاح Gemini من هذا الهاتف.', 'ok'); };
+  $('gmKeyTest').onclick = async () => {
+    const k = $('gmKey').value.trim();
+    if (!k) return gmStatus('أدخل المفتاح أولاً.', 'err');
+    const btn = $('gmKeyTest'); btn.disabled = true; gmStatus('⏳ جارٍ اختبار المفتاح…');
+    try {
+      const r = await testGeminiKeyNow(k);
+      let msg = r.modelMissing ? '✅ المفتاح مقبول، لكن نموذج الصور الأحدث غير ظاهر له — سيُجرَّب نموذج بديل.' : `✅ المفتاح صالح (${r.model}).`;
+      msg += ' ملاحظة: توليد الصور يتطلب تفعيل الفوترة.';
+      if (k !== getGeminiKey()) msg += ' — اضغط «حفظ المفتاح» لاستخدامه.';
+      gmStatus(msg, 'ok');
+    } catch (e) {
+      gmStatus(`❌ ${geminiErrorAr(e)}`, 'err');
     } finally { btn.disabled = false; }
   };
 }

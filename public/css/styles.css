@@ -300,3 +300,11 @@ h1, h2, h3 { font-weight: 700; line-height: 1.35; }
 input, select, textarea, button, .btn { font-size: 1rem; }
 .tab { font-size: .9rem; } .tab svg { width: 24px; height: 24px; }
 .product h3 { font-size: 1.12rem; } .price { font-size: 1.12rem; }
+
+/* «واقعية قصوى» opt-in */
+.max-realism { margin-top: 10px; padding: 10px 12px; border: 1px dashed rgba(201,169,110,.45); border-radius: 12px; background: rgba(201,169,110,.06); }
+.switch-row { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.switch-row input { width: 22px; height: 22px; margin-top: 3px; accent-color: var(--gold, #c9a96e); flex: none; }
+#maxRealismNote { margin: 6px 0 0; }
+#gmKeyStatus.ok { color: #7cc48a; } #gmKeyStatus.err { color: #e06c5f; }
+.tag-after.max { background: linear-gradient(90deg, #c9a96e, #e6cf9c); color: #1a1612; }

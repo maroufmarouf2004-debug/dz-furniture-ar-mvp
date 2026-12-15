@@ -6,6 +6,8 @@
 // Direct and demo share the local 5-preview quota. If a direct call fails, the demo composite is
 // shown instead with an Arabic notice, and no preview is consumed.
 import { selectMode, stageDirect, testKey, isSandboxKey, photoroomErrorAr } from './photoroom.js';
+import { stageMaxRealism, testGeminiKey, geminiErrorAr, GeminiError } from './gemini.js';
+import { applyRoomLock } from './roomlock.js';
 
 const CLIENT_KEY = 'dari-ar-client-id';
 export function clientId() {
@@ -23,6 +25,7 @@ const DEMO_LIMIT = 5;
 const DEMO_QUOTA_KEY = 'dari-ar-demo-used';
 const DEMO_DISCLAIMER = 'المعاينة تقريبية لأغراض التصور فقط. المرجع النهائي هو المقاسات الفعلية للقطعة وللغرفة.';
 let serverOk = false;
+let serverMaxRealism = false; // server has its own Gemini key (/api/health → maxRealism)
 const demoQuota = () => {
   const used = Math.min(DEMO_LIMIT, Number(localStorage.getItem(DEMO_QUOTA_KEY) || 0));
   return { limit: DEMO_LIMIT, used, remaining: DEMO_LIMIT - used };
@@ -94,6 +97,61 @@ const direct = {
   },
 };
 
+// ---------------- «واقعية قصوى»: user's own Gemini key (this device only) ----------------
+const GM_KEY = 'dari-ar-gemini-key';
+export function getGeminiKey() { try { return localStorage.getItem(GM_KEY) || ''; } catch { return ''; } }
+export function setGeminiKey(key) {
+  const k = String(key || '').trim();
+  if (k) localStorage.setItem(GM_KEY, k); else localStorage.removeItem(GM_KEY);
+  return k;
+}
+export const clearGeminiKey = () => setGeminiKey('');
+export const testGeminiKeyNow = (key) => testGeminiKey({ apiKey: key ?? getGeminiKey() });
+export { geminiErrorAr };
+
+/** Shop photo of the product (full photo, else cutout) as a JPEG data URL, long side ≤ 1024 px. */
+async function productReference(item) {
+  const src = item?.image || item?.cutout;
+  if (!src) throw new GeminiError('INVALID_IMAGE');
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new GeminiError('INVALID_IMAGE')); i.src = src; });
+  const s = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+  const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height); // cutouts: white, not black
+  x.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.9);
+}
+
+/**
+ * Opt-in max-realism pass, run AFTER the standard staging result is ready (it stays the fallback).
+ * Guide = the standard result when it is a clean Photoroom image (no sandbox watermark), else the
+ * in-app canvas composite; both carry the user's position and true scale.
+ * Uses the server's Gemini key when the server offers it, else the user's own key on this phone.
+ * → { resultDataUrl, model, via } — throws GeminiError (caller keeps the standard result).
+ */
+export async function enhanceMaxRealism({ shot, standard, item }) {
+  await ready;
+  const cleanPhotoroom = standard && standard.mode === 'live' && standard.provider === 'photoroom' && !standard.sandbox && !standard.fallback;
+  const guideDataUrl = cleanPhotoroom ? standard.resultDataUrl : shot.compositeImage;
+  let aiDataUrl, model, via;
+  if (currentMode() === 'server' && serverMaxRealism) {
+    let body;
+    try {
+      body = await call('api/stage/max-realism', { method: 'POST', body: JSON.stringify({ furnitureId: item.id, guideImage: guideDataUrl, canvas: shot.canvas }) });
+    } catch (e) { throw new GeminiError(e.body?.code || 'PROVIDER_ERROR', { status: e.status || 0, detail: e.message }); }
+    aiDataUrl = body.aiImage; model = body.model; via = 'server';
+  } else {
+    const apiKey = getGeminiKey();
+    if (!apiKey) throw new GeminiError('MISSING_KEY');
+    const referenceDataUrl = await productReference(item);
+    ({ dataUrl: aiDataUrl, model } = await stageMaxRealism({ apiKey, guideDataUrl, referenceDataUrl, item, canvas: shot.canvas }));
+    via = 'direct';
+  }
+  if (!shot.placement) return { resultDataUrl: aiDataUrl, model, via, roomLocked: false };
+  const locked = await applyRoomLock({ roomDataUrl: shot.roomImage, aiDataUrl, placement: shot.placement, canvas: shot.canvas });
+  return { resultDataUrl: locked.dataUrl, model, via, roomLocked: true, aiArea: locked.aiArea };
+}
+
 // Optional remote backend (e.g. for the Android app): set once with ?api=https://my-server.example
 // or from the in-app settings. Empty = same origin as the page.
 const BASE_KEY = 'dari-ar-api-base';
@@ -140,6 +198,7 @@ async function detectBackend() {
     if (t) clearTimeout(t);
     const body = await res.json();
     serverOk = !!(res.ok && body && body.ok);
+    serverMaxRealism = !!(serverOk && body.maxRealism);
   } catch { serverOk = false; }
 }
 const ready = detectBackend();

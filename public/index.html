@@ -174,6 +174,13 @@
           <div class="staging-canvas-wrap">
             <canvas id="placementCanvas" width="960" height="600"></canvas>
           </div>
+          <div class="max-realism" id="maxRealismBox">
+            <label class="switch-row">
+              <input type="checkbox" id="maxRealism" />
+              <span><strong>واقعية قصوى (تجريبي)</strong> — يعيد الذكاء الاصطناعي رسم القطعة بمنظور غرفتك وإضاءتها وظلّها (Gemini، 30–90 ثانية).</span>
+            </label>
+            <p class="muted small" id="maxRealismNote">⚠️ قد يغيّر الذكاء الاصطناعي بعض التفاصيل قليلاً (عدد الأبواب، النقوش، اللون). قارن دائماً مع صورة المنتج الأصلية. تتطلب مفتاح Gemini في الإعدادات ⚙️.</p>
+          </div>
           <div class="actions">
             <button class="btn primary" id="generateBtn">✨ توليد المعاينة <small>(يستهلك معاينة واحدة)</small></button>
             <span id="stagingStatus" class="muted"></span>
@@ -217,6 +224,23 @@
         <p class="small" id="prKeyStatus" role="status" aria-live="polite"></p>
         <p class="muted small">🔒 يُحفظ المفتاح على هذا الهاتف فقط (تخزين التطبيق المحلي)، ولا يُرسل إلا إلى Photoroom مباشرة عند توليد معاينة. لا يوجد أي مفتاح داخل التطبيق نفسه. كل معاينة بالذكاء الاصطناعي تستهلك من رصيد حسابك في Photoroom.</p>
         <p class="muted small hidden" id="prSandboxNote">ℹ️ هذا مفتاح تجريبي (<span dir="ltr">sandbox_</span>): مجاني لكن الصور الناتجة تحمل علامة Photoroom المائية. مفتاح الإنتاج يزيلها.</p>
+      </section>
+
+      <section class="settings-block" aria-labelledby="gmTitle">
+        <h3 id="gmTitle">واقعية قصوى (تجريبي) — مفتاح Gemini</h3>
+        <label class="field block"><span>مفتاح Google AI Studio (Gemini)</span>
+          <span class="key-row">
+            <input type="password" id="gmKey" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="AIza…" />
+            <button type="button" class="btn ghost small" id="gmKeyToggle" aria-pressed="false">إظهار</button>
+          </span>
+        </label>
+        <div class="key-actions">
+          <button type="button" class="btn primary small" id="gmKeySave">حفظ المفتاح</button>
+          <button type="button" class="btn secondary small" id="gmKeyTest">اختبار المفتاح</button>
+          <button type="button" class="btn ghost small" id="gmKeyDelete">حذف</button>
+        </div>
+        <p class="small" id="gmKeyStatus" role="status" aria-live="polite"></p>
+        <p class="muted small">🔒 يُحفظ على هذا الهاتف فقط ولا يُرسل إلا إلى Google مباشرة عند تفعيل «واقعية قصوى». نماذج الصور في Gemini مدفوعة (≈ 0.05$ للصورة بدقة 2K) وتتطلب تفعيل الفوترة في Google AI Studio. عند فشلها تُعرض النتيجة العادية.</p>
       </section>
 
       <section class="settings-block" aria-labelledby="srvTitle">

@@ -30,6 +30,9 @@ function getConfig() {
     openaiImageModel: process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1',
     photoroomApiKey: process.env.PHOTOROOM_API_KEY || '',
     photoroomShadow: process.env.PHOTOROOM_SHADOW_MODE || 'ai.auto-with-overrides',
+    // «واقعية قصوى» (opt-in, experimental): Gemini image editing; off when the key is empty.
+    geminiApiKey: process.env.GEMINI_API_KEY || '',
+    geminiModel: process.env.GEMINI_IMAGE_MODEL || '',
     maxUploadMb: parseInt(process.env.MAX_UPLOAD_MB || '8', 10),
   };
   // Safety: without a key for the chosen provider we always fall back to mock mode.
