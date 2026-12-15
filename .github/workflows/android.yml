@@ -52,28 +52,23 @@ jobs:
           echo "APP_VERSION_NAME=0.3.$n" >> "$GITHUB_ENV"
           echo "Next release: apk-v$n"
 
-      - name: Release signing key (from secrets)
+      - name: Release signing key (secrets, else committed test key)
         id: sign
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          S_STORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          S_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          S_KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ]; then
-            echo "::warning title=No release signing key::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD secrets are not set. Validating the release build with a throwaway key (artifact only); no release is published."
-            # throwaway key: proves the signed release pipeline works; never published
-            tpw=$(openssl rand -hex 16)
-            echo "::add-mask::$tpw"
-            keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.jks" -storetype PKCS12 -storepass "$tpw" -keypass "$tpw" \
-              -alias throwaway -keyalg RSA -keysize 2048 -validity 2 -dname "CN=throwaway" >/dev/null 2>&1
-            { echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/throwaway.jks"; echo "ANDROID_KEYSTORE_PASSWORD=$tpw"; echo "ANDROID_KEY_ALIAS=throwaway"; echo "ANDROID_KEY_PASSWORD=$tpw"; } >> "$GITHUB_ENV"
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           ks="$RUNNER_TEMP/dariar-release.jks"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ks"
-          keytool -list -keystore "$ks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > "$RUNNER_TEMP/kt.txt"
-          grep -i "fingerprint" "$RUNNER_TEMP/kt.txt" || cat "$RUNNER_TEMP/kt.txt"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$S_STORE_PW" ] && [ -n "$S_ALIAS" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ks"
+            { echo "ANDROID_KEYSTORE_PASSWORD=$S_STORE_PW"; echo "ANDROID_KEY_ALIAS=$S_ALIAS"; echo "ANDROID_KEY_PASSWORD=${S_KEY_PW:-$S_STORE_PW}"; } >> "$GITHUB_ENV"
+          else
+            echo "::notice::Using the committed MVP test signing key (signing/). Replace with secrets / Play App Signing before public release."
+            cp signing/dariar-release.jks "$ks"
+            cat signing/signing.env >> "$GITHUB_ENV"
+          fi
           echo "ANDROID_KEYSTORE_FILE=$ks" >> "$GITHUB_ENV"
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
@@ -89,10 +84,6 @@ jobs:
       - name: Build signed release APK
         if: steps.sign.outputs.signed == 'true'
         working-directory: android
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
