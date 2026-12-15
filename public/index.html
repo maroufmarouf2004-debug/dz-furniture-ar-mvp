@@ -186,7 +186,7 @@
             <img id="afterImg" alt="بعد" />
             <div class="before-clip" id="beforeClip"><img id="beforeImg" alt="قبل" /></div>
             <input type="range" id="compareSlider" min="0" max="100" value="50" aria-label="قبل / بعد" />
-            <span class="tag tag-before">قبل</span><span class="tag tag-after">بعد</span>
+            <span class="tag tag-before">قبل</span><span class="tag tag-after" id="afterTag">بعد</span>
           </div>
           <p class="muted small" id="resultNote"></p>
           <a class="btn secondary" id="downloadResult" download="dari-ar-preview.png">⬇️ تحميل الصورة</a>
@@ -200,13 +200,36 @@
   <dialog id="settings" class="glass">
     <form method="dialog">
       <h2>الإعدادات</h2>
-      <label class="field block"><span>عنوان الخادم (اختياري)</span>
-        <input type="url" id="apiBase" dir="ltr" placeholder="https://dari-ar.example.com" />
-      </label>
-      <p class="muted small">اتركه فارغاً لوضع العرض التجريبي (دمج تقريبي بدون AI). الخادم يجب أن يكون HTTPS ويحتفظ بمفاتيح AI لديه — لا توضع أي مفاتيح في التطبيق.</p>
+
+      <section class="settings-block" aria-labelledby="prTitle">
+        <h3 id="prTitle">الدمج بالذكاء الاصطناعي — مفتاح Photoroom</h3>
+        <label class="field block"><span>مفتاح Photoroom</span>
+          <span class="key-row">
+            <input type="password" id="prKey" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="sk_pr_… أو sandbox_sk_pr_…" />
+            <button type="button" class="btn ghost small" id="prKeyToggle" aria-pressed="false">إظهار</button>
+          </span>
+        </label>
+        <div class="key-actions">
+          <button type="button" class="btn primary small" id="prKeySave">حفظ المفتاح</button>
+          <button type="button" class="btn secondary small" id="prKeyTest">اختبار المفتاح</button>
+          <button type="button" class="btn ghost small" id="prKeyDelete">حذف</button>
+        </div>
+        <p class="small" id="prKeyStatus" role="status" aria-live="polite"></p>
+        <p class="muted small">🔒 يُحفظ المفتاح على هذا الهاتف فقط (تخزين التطبيق المحلي)، ولا يُرسل إلا إلى Photoroom مباشرة عند توليد معاينة. لا يوجد أي مفتاح داخل التطبيق نفسه. كل معاينة بالذكاء الاصطناعي تستهلك من رصيد حسابك في Photoroom.</p>
+        <p class="muted small hidden" id="prSandboxNote">ℹ️ هذا مفتاح تجريبي (<span dir="ltr">sandbox_</span>): مجاني لكن الصور الناتجة تحمل علامة Photoroom المائية. مفتاح الإنتاج يزيلها.</p>
+      </section>
+
+      <section class="settings-block" aria-labelledby="srvTitle">
+        <h3 id="srvTitle">خادم خاص (اختياري)</h3>
+        <label class="field block"><span>عنوان الخادم</span>
+          <input type="url" id="apiBase" dir="ltr" placeholder="https://dari-ar.example.com" />
+        </label>
+        <p class="muted small">إذا وُجد خادم يعمل فله الأولوية (يحتفظ بمفاتيحه لديه). بدونه يُستخدم مفتاح Photoroom أعلاه، وإلا الدمج التقريبي المحلي. الخادم يجب أن يكون HTTPS.</p>
+      </section>
+
       <div class="actions">
-        <button class="btn primary" id="saveSettings" value="save">حفظ وإعادة التحميل</button>
-        <button class="btn ghost" value="cancel">إلغاء</button>
+        <button class="btn primary" id="saveSettings" value="save">حفظ الخادم وإعادة التحميل</button>
+        <button class="btn ghost" value="cancel">إغلاق</button>
       </div>
     </form>
   </dialog>

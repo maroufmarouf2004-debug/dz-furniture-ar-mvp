@@ -1,4 +1,4 @@
-import { api, getApiBase, setApiBase } from './api.js';
+import { api, getApiBase, setApiBase, getPhotoroomKey, setPhotoroomKey, clearPhotoroomKey, testPhotoroomKey, photoroomErrorAr, isSandboxKey, getMode } from './api.js';
 import { Viewer3D } from './viewer3d.js';
 import { RoomStager } from './staging.js';
 import { CameraMode } from './camera.js';
@@ -59,6 +59,7 @@ function toast(msg, ms = 2600) {
 function renderMode() {
   const b = $('modeBadge');
   if (state.config.mockMode) { b.textContent = state.config.staticDemo ? 'وضع العرض التجريبي' : 'وضع المحاكاة'; b.className = 'badge mock'; }
+  else if (state.config.direct) { b.textContent = `AI · Photoroom${state.config.sandbox ? ' (sandbox)' : ''}`; b.className = 'badge live'; }
   else { b.textContent = `AI مفعّل · ${state.config.aiProvider}`; b.className = 'badge live'; }
 }
 
@@ -69,8 +70,8 @@ function renderQuota() {
   $('generateBtn').disabled = q.remaining === 0;
   $('camCapture').disabled = q.remaining === 0;
   if (q.remaining === 0) {
-    $('stagingStatus').innerHTML = state.config.mockMode
-      ? 'انتهت المعاينات المجانية. <a href="#" id="resetQuota">إعادة ضبط (وضع المحاكاة فقط)</a>'
+    $('stagingStatus').innerHTML = state.config.mockMode || state.config.localQuota
+      ? `انتهت المعاينات المجانية. <a href="#" id="resetQuota">إعادة ضبط العداد (${state.config.localQuota ? 'عدّاد محلي على هذا الهاتف' : 'وضع المحاكاة فقط'})</a>`
       : 'انتهت المعاينات المجانية. المعاينة ثلاثية الأبعاد ما زالت مجانية.';
     const r = $('resetQuota');
     if (r) r.onclick = async (e) => { e.preventDefault(); state.quota = await api.resetQuota(); $('stagingStatus').textContent = ''; renderQuota(); };
@@ -312,12 +313,19 @@ async function runStage(shot, from) {
     $('beforeImg').src = shot.roomImage;
     $('afterImg').src = res.resultDataUrl;
     $('downloadResult').href = res.resultDataUrl;
-    $('resultNote').textContent = (res.mode === 'mock'
-      ? 'وضع العرض: الصورة «بعد» دمج تقريبي محلي بالمقاس (بدون AI). '
-      : `تم الدمج بالذكاء الاصطناعي (${res.provider}). `) + res.disclaimer;
+    const ai = res.mode !== 'mock';
+    $('afterTag').textContent = ai ? 'بعد · نتيجة AI' : 'بعد · دمج تقريبي';
+    $('afterTag').classList.toggle('ai', ai);
+    let note;
+    if (res.fallback) note = `⚠️ تعذّر الدمج بالذكاء الاصطناعي: ${res.notice} عُرض بدلاً منه دمج تقريبي محلي (لم تُحتسب معاينة). `;
+    else if (!ai) note = 'وضع العرض: الصورة «بعد» دمج تقريبي محلي بالمقاس (بدون AI). ';
+    else if (res.direct) note = `نتيجة AI: دمج Photoroom مباشرة بمفتاحك${res.sandbox ? ' — مفتاح sandbox: الصورة تحمل علامة Photoroom المائية' : ''}. `;
+    else note = `تم الدمج بالذكاء الاصطناعي (${res.provider}). `;
+    $('resultNote').textContent = note + res.disclaimer;
     $('compareWrap').classList.remove('hidden');
     setCompare(50);
-    status.textContent = '✅ تمت المعاينة'; $('toast').classList.remove('show');
+    status.textContent = res.fallback ? '⚠️ معاينة تقريبية (فشل الذكاء الاصطناعي)' : '✅ تمت المعاينة';
+    if (res.fallback) toast(res.notice, 6000); else $('toast').classList.remove('show');
     if (from === 'camera') showView('room');
     requestAnimationFrame(() => $('compareWrap').scrollIntoView({ behavior: 'smooth', block: 'start' }));
   } catch (e) {
@@ -377,9 +385,59 @@ function bindEvents() {
   $('camRotR').onclick = () => camera.rotateBy(15);
   $('camReset').onclick = () => camera.resetPlacement();
 
-  $('openSettings').onclick = () => { $('apiBase').value = getApiBase(); $('settings').showModal(); };
+  $('openSettings').onclick = () => {
+    $('apiBase').value = getApiBase();
+    $('prKey').value = getPhotoroomKey();
+    setKeyVisible(false); keyStatus(getPhotoroomKey() ? 'مفتاح محفوظ على هذا الهاتف.' : 'لا يوجد مفتاح محفوظ.');
+    syncSandboxNote();
+    $('settings').showModal();
+  };
   $('saveSettings').onclick = () => { setApiBase($('apiBase').value); setTimeout(() => location.reload(), 50); };
+  bindKeySettings();
   document.addEventListener('visibilitychange', () => { if (document.hidden && state.view === 'camera') camera.stop(); else if (!document.hidden && state.view === 'camera') startCamera(); });
+}
+
+// ---------------- settings: user's Photoroom key (stored on this device only) ----------------
+function keyStatus(msg, kind = '') { const el = $('prKeyStatus'); el.textContent = msg; el.className = 'small' + (kind ? ` ${kind}` : ''); }
+function setKeyVisible(on) { $('prKey').type = on ? 'text' : 'password'; $('prKeyToggle').textContent = on ? 'إخفاء' : 'إظهار'; $('prKeyToggle').setAttribute('aria-pressed', String(on)); }
+function syncSandboxNote() { $('prSandboxNote').classList.toggle('hidden', !isSandboxKey($('prKey').value)); }
+async function refreshModeAfterKeyChange() {
+  state.config = await api.config(); state.quota = await api.quota();
+  renderMode(); renderQuota();
+  return getMode();
+}
+function bindKeySettings() {
+  $('prKeyToggle').onclick = () => setKeyVisible($('prKey').type === 'password');
+  $('prKey').oninput = syncSandboxNote;
+  $('prKeySave').onclick = async () => {
+    const k = $('prKey').value.trim();
+    if (!k) return keyStatus('أدخل المفتاح أولاً.', 'err');
+    if (/\s/.test(k) || k.length < 10) return keyStatus('المفتاح يبدو غير صحيح (قصير أو يحتوي مسافات).', 'err');
+    setPhotoroomKey(k);
+    const mode = await refreshModeAfterKeyChange();
+    keyStatus(mode === 'server' ? 'تم الحفظ. ملاحظة: الخادم المضبوط له الأولوية حالياً.' : 'تم حفظ المفتاح على هذا الهاتف. الدمج سيتم بالذكاء الاصطناعي عبر Photoroom.', 'ok');
+  };
+  $('prKeyDelete').onclick = async () => {
+    clearPhotoroomKey(); $('prKey').value = ''; syncSandboxNote();
+    await refreshModeAfterKeyChange();
+    keyStatus('تم حذف المفتاح من هذا الهاتف.', 'ok');
+  };
+  $('prKeyTest').onclick = async () => {
+    const k = $('prKey').value.trim();
+    if (!k) return keyStatus('أدخل المفتاح أولاً.', 'err');
+    const btn = $('prKeyTest'); btn.disabled = true; keyStatus('⏳ جارٍ اختبار المفتاح…');
+    try {
+      const r = await testPhotoroomKey(k);
+      let msg = '✅ المفتاح صالح';
+      if (r.available !== undefined) msg += ` — الرصيد المتبقي: ${r.available}${r.subscription !== undefined ? ` / ${r.subscription}` : ''}${r.plan ? ` (${r.plan})` : ''}`;
+      if (r.unverified) msg = '✅ مفتاح sandbox مقبول (Photoroom لا يعرض رصيد مفاتيح sandbox).';
+      if (r.sandbox) msg += ' · الصور ستحمل علامة مائية.';
+      if (k !== getPhotoroomKey()) msg += ' — اضغط «حفظ المفتاح» لاستخدامه.';
+      keyStatus(msg, 'ok');
+    } catch (e) {
+      keyStatus(`❌ ${photoroomErrorAr(e)}`, 'err');
+    } finally { btn.disabled = false; }
+  };
 }
 
 init().catch((e) => {

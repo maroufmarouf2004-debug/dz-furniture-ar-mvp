@@ -1,0 +1,5 @@
+{
+  "type": "module",
+  "private": true,
+  "description": "Marks public/js as ES modules so Node (server + tests) can import the shared browser modules."
+}

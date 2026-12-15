@@ -55,11 +55,11 @@ test('serves frontend', () => withServer(async (b) => {
   assert.ok(html.includes('داري AR'));
 }));
 
-test('photoroom margins place the furniture rect exactly', () => {
+test('photoroom margins place the furniture rect exactly', async () => {
   const { marginsFor } = require('../server/services/providers/photoroom');
-  const m = marginsFor({ x: 250, y: 330, w: 400, h: 220 }, { width: 1200, height: 750 });
+  const m = await marginsFor({ x: 250, y: 330, w: 400, h: 220 }, { width: 1200, height: 750 });
   assert.deepEqual(m, { W: 1200, H: 750, left: 250, top: 330, right: 550, bottom: 200 });
-  assert.throws(() => marginsFor({ x: 0, y: 0, w: 2, h: 2 }, { width: 100, height: 100 }), /INVALID_PLACEMENT/);
+  await assert.rejects(() => marginsFor({ x: 0, y: 0, w: 2, h: 2 }, { width: 100, height: 100 }), /INVALID_PLACEMENT/);
 });
 
 test('falls back to mock when provider key missing', () => {

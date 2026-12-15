@@ -40,42 +40,95 @@ jobs:
       - name: Prepare web root (public/ + catalog -> www/)
         run: node scripts/build-web.js
 
+      - name: Next release number (apk-vN)
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName -q '.[].tagName' | sed -n 's/^apk-v\([0-9]\+\)$/\1/p' | sort -n | tail -1)
+          n=$(( ${last:-0} + 1 ))
+          echo "n=$n" >> "$GITHUB_OUTPUT"
+          echo "APP_VERSION_CODE=$n" >> "$GITHUB_ENV"
+          echo "APP_VERSION_NAME=0.3.$n" >> "$GITHUB_ENV"
+          echo "Next release: apk-v$n"
+
+      - name: Release signing key (from secrets)
+        id: sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ]; then
+            echo "::warning title=No release signing key::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD secrets are not set. Building a debug APK as an artifact only; no release is published."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          ks="$RUNNER_TEMP/dariar-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ks"
+          keytool -list -keystore "$ks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > "$RUNNER_TEMP/kt.txt"
+          grep -i "fingerprint" "$RUNNER_TEMP/kt.txt" || cat "$RUNNER_TEMP/kt.txt"
+          echo "ANDROID_KEYSTORE_FILE=$ks" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
       - name: Generate Android project (Capacitor)
         run: |
           npx cap add android
           node scripts/patch-android.js
           npx cap sync android
           grep -n "CAMERA\|hardware.camera" android/app/src/main/AndroidManifest.xml
+          grep -n "versionCode\|versionName\|signingConfig" android/app/build.gradle
+          grep -n "CapacitorHttp" -A2 android/app/src/main/assets/capacitor.config.json
 
-      - name: Build debug APK
+      - name: Build signed release APK
+        if: steps.sign.outputs.signed == 'true'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk ../dist/DariAR.apk
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --print-certs ../dist/DariAR.apk
+          ls -la ../dist
+
+      - name: Build debug APK (no signing secrets)
+        if: steps.sign.outputs.signed != 'true'
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
           mkdir -p ../dist
-          cp app/build/outputs/apk/debug/app-debug.apk ../dist/DariAR-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../dist/DariAR-unsigned-debug.apk
           ls -la ../dist
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DariAR-debug-apk
-          path: dist/DariAR-debug.apk
+          name: DariAR-apk
+          path: dist/*.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release
+        if: steps.sign.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: apk-v${{ github.run_number }}
-          name: داري AR — APK v${{ github.run_number }}
+          tag_name: apk-v${{ steps.ver.outputs.n }}
+          name: داري AR — APK v${{ steps.ver.outputs.n }}
           target_commitish: ${{ github.sha }}
           make_latest: true
-          files: dist/DariAR-debug.apk
+          files: dist/DariAR.apk
           body: |
-            نسخة Android تجريبية (debug) من داري AR — البناء رقم ${{ github.run_number }} (commit ${{ github.sha }}).
+            نسخة Android من داري AR — الإصدار ${{ steps.ver.outputs.n }} (commit ${{ github.sha }})، موقّعة بمفتاح ثابت.
 
-            - تعمل في **وضع العرض التجريبي**: الكتالوج + 3D + الكاميرا + ملاءمة الغرفة + دمج تقريبي محلي (بدون AI).
-            - لا يحتوي التطبيق على أي مفتاح API. للدمج بالذكاء الاصطناعي: الإعدادات ⚙️ ← عنوان خادم HTTPS.
-            - التثبيت: نزّل `DariAR-debug.apk` ثم اسمح بالتثبيت من مصادر غير معروفة.
+            - **الدمج بالذكاء الاصطناعي (Photoroom) داخل التطبيق:** الإعدادات ⚙️ ← «مفتاح Photoroom» ← حفظ ← «اختبار المفتاح». المفتاح يُحفظ على الهاتف فقط ولا يوجد أي مفتاح داخل التطبيق.
+            - بدون مفتاح: وضع العرض التجريبي (دمج تقريبي محلي بدون AI).
+            - مفاتيح `sandbox_` مجانية لكن الصور تحمل علامة Photoroom المائية.
+            - ⚠️ **مرة واحدة فقط:** إذا كانت لديك نسخة v1 أو v2، احذفها أولاً ثم ثبّت هذه النسخة (توقيع جديد ثابت). بعد ذلك تُثبَّت التحديثات القادمة مباشرة فوق النسخة الحالية.
+            - التثبيت: نزّل `DariAR.apk` ثم اسمح بالتثبيت من مصادر غير معروفة.
 
             ⚠️ المعاينة تقريبية لأغراض التصور فقط.

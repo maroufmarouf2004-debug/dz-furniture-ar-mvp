@@ -109,7 +109,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 18px calc(16px + var(--sar)) 
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
 .select-wrap { position: relative; display: inline-block; }
 .select-wrap::after { content: ""; position: absolute; left: 14px; top: 50%; width: 7px; height: 7px; border: solid var(--gold); border-width: 0 1.5px 1.5px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
-select, input[type=number], input[type=url], input[type=text] {
+select, input[type=number], input[type=url], input[type=text], input[type=password] {
   font: inherit; color: var(--ink); background: rgba(255, 255, 255, .05); border: 1px solid var(--line);
   border-radius: 14px; padding: 10px 14px; min-height: 44px; outline: none; transition: border-color .2s, box-shadow .2s;
 }
@@ -282,3 +282,12 @@ dialog input { width: 100%; }
   background: rgba(23, 22, 26, .95); border: 1px solid var(--line); color: var(--ink); padding: 10px 16px; border-radius: 14px; font-size: .88rem; transition: .35s var(--ease); max-width: 90vw; text-align: center; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 footer { padding: 24px 16px; }
+
+/* ---------- settings: Photoroom key ---------- */
+.settings-block { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+.settings-block h3 { font-size: .95rem; margin: 0 0 4px; color: var(--gold-2); }
+.key-row { display: flex; gap: 8px; align-items: center; }
+.key-row input { flex: 1; min-width: 0; }
+.key-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+#prKeyStatus.ok { color: #7cc48a; } #prKeyStatus.err { color: #e06c5f; }
+.tag-after.ai { background: linear-gradient(145deg, var(--gold-2), var(--gold)); color: var(--gold-ink); }
