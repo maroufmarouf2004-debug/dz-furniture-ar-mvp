@@ -20,6 +20,8 @@ const PNG_OUT = Buffer.from('\u0089PNG\r\n\u001a\nRESULT');
 const EXPECTED_TEXT = {
   outputSize: '1200x750', padding: '0', marginLeft: '250px', marginRight: '550px', marginTop: '330px',
   marginBottom: '200px', verticalAlignment: 'bottom', 'shadow.mode': 'ai.auto-with-overrides',
+  keepExistingAlphaChannel: 'auto', 'shadow.subjectPoseOverride': 'upright', 'shadow.intensityOverride': '0.85',
+  'shadow.softnessOverride': '0.4', 'shadow.spreadOverride': 'short',
 };
 
 async function formToObject(form) {
@@ -141,6 +143,39 @@ test('direct mode maps HTTP errors to clear codes (native and fetch)', async () 
   await assert.rejects(() => stageDirect({ ...args, placement: { x: 0, y: 0, w: 2, h: 2 }, native: null, fetchImpl: mockFetch(okPng) }), (e) => e.code === 'INVALID_PLACEMENT');
   assert.match(photoroomErrorAr({ code: 'INVALID_KEY' }), /غير صالح/);
   assert.match(photoroomErrorAr({ code: 'NO_CREDITS' }), /رصيد/);
+});
+
+test('new AI Shadows model refused (400/5xx) → one retry with legacy ai.soft, identical in server and app', async () => {
+  const { stageDirect } = await core();
+  const refuseNew = (url, init) => (init.headers['pr-ai-shadows-model-version']
+    ? new Response('{"error":{"message":"unsupported shadow model"}}', { status: 400, headers: { 'content-type': 'application/json' } })
+    : okPng());
+  const fs = mockFetch(refuseNew), fd = mockFetch(refuseNew);
+  const outS = await provider.stageWithPhotoroom({ roomDataUrl: ROOM, spriteDataUrl: SPRITE, placement: PLACEMENT, canvas: CANVAS,
+    config: { photoroomApiKey: FAKE_KEY, photoroomShadow: 'ai.auto-with-overrides' }, fetchImpl: fs });
+  const outD = await stageDirect({ apiKey: FAKE_KEY, roomDataUrl: ROOM, spriteDataUrl: SPRITE, placement: PLACEMENT, canvas: CANVAS, native: null, fetchImpl: fd });
+  assert.equal(outS, 'data:image/png;base64,' + PNG_OUT.toString('base64'));
+  assert.equal(outD, outS);
+  for (const f of [fs, fd]) {
+    assert.equal(f.calls.length, 2);
+    const legacy = f.calls[1].init;
+    assert.equal(legacy.headers['pr-ai-shadows-model-version'], undefined);
+    const fields = await formToObject(legacy.body);
+    assert.equal(fields['shadow.mode'], 'ai.soft');
+    assert.equal(fields['shadow.subjectPoseOverride'], undefined);
+    assert.equal(fields.marginLeft, '250px');
+  }
+  assert.deepEqual(await formToObject(fd.calls[1].init.body), await formToObject(fs.calls[1].init.body));
+  // auth / credit errors are not retried
+  const f401 = mockFetch(() => new Response('{}', { status: 401 }));
+  await assert.rejects(() => stageDirect({ apiKey: FAKE_KEY, roomDataUrl: ROOM, spriteDataUrl: SPRITE, placement: PLACEMENT, canvas: CANVAS, native: null, fetchImpl: f401 }), (e) => e.code === 'INVALID_KEY');
+  assert.equal(f401.calls.length, 1);
+  // a legacy mode set in config skips the new model entirely
+  const fl = mockFetch(okPng);
+  await provider.stageWithPhotoroom({ roomDataUrl: ROOM, spriteDataUrl: SPRITE, placement: PLACEMENT, canvas: CANVAS,
+    config: { photoroomApiKey: FAKE_KEY, photoroomShadow: 'ai.soft' }, fetchImpl: fl });
+  assert.equal(fl.calls.length, 1);
+  assert.equal(fl.calls[0].init.headers['pr-ai-shadows-model-version'], undefined);
 });
 
 test('key test uses GET /v2/account and never consumes an image', async () => {

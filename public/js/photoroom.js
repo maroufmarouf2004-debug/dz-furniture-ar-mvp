@@ -4,12 +4,21 @@
 //
 // Request (identical in both places):
 //   POST https://image-api.photoroom.com/v2/edit   (multipart/form-data)
-//   headers: x-api-key, pr-ai-shadows-model-version, Accept
-//   imageFile             = transparent furniture sprite (PNG), drawn at its true scale
-//   background.imageFile  = room photo (JPEG)
-//   outputSize            = room size "WxH"; padding = 0
+//   headers: x-api-key, pr-ai-shadows-model-version: 2026-04-15, Accept
+//   imageFile                 = transparent furniture sprite (PNG), drawn at its true scale
+//   keepExistingAlphaChannel  = auto  (use the sprite's own cut-out edges, no re-segmentation)
+//   background.imageFile      = room photo (JPEG) — the user's real room, kept unchanged
+//   outputSize                = room size "WxH"; padding = 0
 //   marginLeft/Right/Top/Bottom = where the user dragged the piece (px), verticalAlignment = bottom
-//   shadow.mode           = ai.auto-with-overrides (AI contact shadow)
+//   shadow.mode               = ai.auto-with-overrides (new AI Shadows model) with
+//     shadow.subjectPoseOverride=upright  (furniture stands on the floor, not a flat-lay)
+//     shadow.intensityOverride=0.85, shadow.softnessOverride=0.4, shadow.spreadOverride=short
+//     → a dark, short contact shadow that grounds the piece; the direction is left to the model.
+// Chosen by an A/B test on real Algerian shop photos (Dec 2026): AI Relight (lighting.mode) was
+// rejected because it shifts fabric/wood colours (the product must stay true to the catalogue);
+// AI backgrounds guided by the room and Edit-with-AI re-render the room or the product.
+// Fallback: if the new shadow model is refused (400/422/5xx), the same request is retried once with
+// the legacy model (no model header, shadow.mode=ai.soft, no overrides).
 // Response: the staged image (PNG bytes).
 //
 // In the Android APK the request goes through Capacitor's native HTTP (no CORS):
@@ -21,6 +30,16 @@ export const PHOTOROOM_EDIT_URL = 'https://image-api.photoroom.com/v2/edit';
 export const PHOTOROOM_ACCOUNT_URL = 'https://image-api.photoroom.com/v2/account';
 export const SHADOW_MODEL_VERSION = '2026-04-15';
 export const DEFAULT_SHADOW_MODE = 'ai.auto-with-overrides';
+export const LEGACY_SHADOW_MODE = 'ai.soft';
+/** Shadow look for furniture standing on a floor (new 2026-04-15 model only). */
+export const SHADOW_OVERRIDES = Object.freeze({
+  'shadow.subjectPoseOverride': 'upright',
+  'shadow.intensityOverride': '0.85',
+  'shadow.softnessOverride': '0.4',
+  'shadow.spreadOverride': 'short',
+});
+const LEGACY_MODES = new Set(['ai.soft', 'ai.hard', 'ai.floating']);
+export const isLegacyShadowMode = (mode) => LEGACY_MODES.has(String(mode || ''));
 
 export const isSandboxKey = (key) => /^sandbox_/i.test(String(key || '').trim());
 
@@ -67,12 +86,15 @@ export function bytesToBase64(bytes) {
  * @returns {{url:string, method:'POST', headers:object, parts:Array}}
  *   parts: {name, value} for text fields, {name, bytes, contentType, fileName} for files
  */
-export function buildPhotoroomRequest({ apiKey, room, sprite, placement, canvas, shadowMode = DEFAULT_SHADOW_MODE }) {
+export function buildPhotoroomRequest({ apiKey, room, sprite, placement, canvas, shadowMode = DEFAULT_SHADOW_MODE, legacy = false }) {
   if (!apiKey) throw new Error('MISSING_KEY');
   if (!room?.bytes?.length || !sprite?.bytes?.length || !placement || !canvas) throw new Error('INVALID_IMAGE');
   const m = marginsFor(placement, canvas);
+  const mode = legacy ? (isLegacyShadowMode(shadowMode) ? shadowMode : LEGACY_SHADOW_MODE) : (shadowMode || DEFAULT_SHADOW_MODE);
+  const useNewModel = !isLegacyShadowMode(mode);
   const parts = [
     { name: 'imageFile', bytes: sprite.bytes, contentType: sprite.mime, fileName: 'furniture.png' },
+    { name: 'keepExistingAlphaChannel', value: 'auto' },
     { name: 'background.imageFile', bytes: room.bytes, contentType: room.mime, fileName: 'room.jpg' },
     { name: 'outputSize', value: `${m.W}x${m.H}` },
     { name: 'padding', value: '0' },
@@ -81,14 +103,19 @@ export function buildPhotoroomRequest({ apiKey, room, sprite, placement, canvas,
     { name: 'marginTop', value: `${m.top}px` },
     { name: 'marginBottom', value: `${m.bottom}px` },
     { name: 'verticalAlignment', value: 'bottom' },
-    { name: 'shadow.mode', value: shadowMode || DEFAULT_SHADOW_MODE },
+    { name: 'shadow.mode', value: mode },
   ];
-  return {
-    url: PHOTOROOM_EDIT_URL,
-    method: 'POST',
-    headers: { 'x-api-key': apiKey, 'pr-ai-shadows-model-version': SHADOW_MODEL_VERSION, Accept: 'image/png, application/json' },
-    parts,
-  };
+  if (mode === 'ai.auto-with-overrides') {
+    for (const [name, value] of Object.entries(SHADOW_OVERRIDES)) parts.push({ name, value });
+  }
+  const headers = { 'x-api-key': apiKey, Accept: 'image/png, application/json' };
+  if (useNewModel) headers['pr-ai-shadows-model-version'] = SHADOW_MODEL_VERSION;
+  return { url: PHOTOROOM_EDIT_URL, method: 'POST', headers, parts, legacy: !useNewModel };
+}
+
+/** True when a refused new-model request should be retried once with the legacy shadow model. */
+export function shouldRetryLegacy(req, status) {
+  return !!req && !req.legacy && (status === 400 || status === 422 || status >= 500);
 }
 
 /** Web/Node FormData (fetch sets the multipart boundary itself). */
@@ -203,13 +230,20 @@ async function sendFetch(fetchImpl, req, timeoutMs, { browser }) {
  */
 export async function stageDirect({ apiKey, roomDataUrl, spriteDataUrl, placement, canvas, shadowMode,
   native = nativeHttp(), fetchImpl = typeof fetch !== 'undefined' ? fetch : null, timeoutMs = 90000 }) {
-  let req;
+  const build = (legacy) => {
+    try {
+      return buildPhotoroomRequest({ apiKey: String(apiKey || '').trim(), room: dataUrlToBytes(roomDataUrl), sprite: dataUrlToBytes(spriteDataUrl), placement, canvas, shadowMode, legacy });
+    } catch (e) { throw new PhotoroomError(e.message); }
+  };
+  if (!native && !fetchImpl) throw new PhotoroomError('NETWORK');
+  const send = (req) => (native ? sendNative(native, req, timeoutMs) : sendFetch(fetchImpl, req, timeoutMs, { browser: typeof window !== 'undefined' }));
+  const req = build(false);
   try {
-    req = buildPhotoroomRequest({ apiKey: String(apiKey || '').trim(), room: dataUrlToBytes(roomDataUrl), sprite: dataUrlToBytes(spriteDataUrl), placement, canvas, shadowMode });
-  } catch (e) { throw new PhotoroomError(e.message); }
-  if (native) return sendNative(native, req, timeoutMs);
-  if (!fetchImpl) throw new PhotoroomError('NETWORK');
-  return sendFetch(fetchImpl, req, timeoutMs, { browser: typeof window !== 'undefined' });
+    return await send(req);
+  } catch (e) {
+    if (!(e instanceof PhotoroomError) || !shouldRetryLegacy(req, e.status)) throw e;
+    return send(build(true)); // new AI Shadows model refused → legacy ai.soft once
+  }
 }
 
 /**

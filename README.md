@@ -153,7 +153,11 @@ PHOTOROOM_API_KEY=...
 - `imageFile` = صورة القطعة الشفافة (مرسومة بالمقاس الحقيقي)
 - `background.imageFile` = صورة الغرفة
 - `marginLeft/Right/Top/Bottom` = المكان الذي سحب إليه المستخدم القطعة بالبكسل، مع `verticalAlignment=bottom`
-- `shadow.mode=ai.auto-with-overrides` = ظل واقعي يثبّت القطعة على الأرض
+- `keepExistingAlphaChannel=auto` = يحافظ على حواف القطعة المقصوصة كما هي
+- `shadow.mode=ai.auto-with-overrides` (نموذج الظلال الجديد، ترويسة `pr-ai-shadows-model-version: 2026-04-15`) مع
+  `shadow.subjectPoseOverride=upright` و`shadow.intensityOverride=0.85` و`shadow.softnessOverride=0.4` و`shadow.spreadOverride=short`
+  = ظل تلامس قصير وداكن يثبّت القطعة على الأرض. إذا رفض Photoroom النموذج الجديد (400/422/5xx) يُعاد الطلب مرة واحدة بالظل القديم `ai.soft`.
+- لا نستعمل `lighting.mode` (AI Relight): في الاختبار غيّر ألوان القماش والخشب، والمنتج يجب أن يبقى مطابقاً للكتالوج.
 
 > مفاتيح Photoroom التجريبية (`sandbox_...`) مجانية لكنها تضيف علامة مائية "Photoroom". مفتاح الإنتاج يزيلها.
 
