@@ -69,7 +69,7 @@ https://github.com/maroufmarouf2004-debug/dz-furniture-ar-mvp/releases/latest
 (`Settings ← Secrets and variables ← Actions`):
 `ANDROID_KEYSTORE_BASE64` (ملف keystore بترميز base64)، `ANDROID_KEYSTORE_PASSWORD`، `ANDROID_KEY_ALIAS`، `ANDROID_KEY_PASSWORD`.
 `scripts/patch-android.js` يضيف `signingConfig` يقرأ هذه القيم من متغيرات البيئة وقت البناء، ويضبط `versionCode` = رقم الإصدار.
-إذا غابت الأسرار يبني الـ workflow نسخة debug كـ artifact فقط **ولا ينشر إصداراً** (حتى لا يُنشر APK بتوقيع مختلف).
+إذا غابت الأسرار يتحقق الـ workflow من بناء نسخة release موقّعة بمفتاح مؤقت (artifact فقط) **ولا ينشر إصداراً** (حتى لا يُنشر APK بتوقيع مختلف).
 ⚠️ احتفظ بنسخة احتياطية من ملف keystore وكلمة سره: بدونهما لا يمكن تحديث التطبيق المثبّت لاحقاً.
 
 محلياً (مع Android Studio): `npm ci && npm run android:add && npm run android:sync && npx cap open android`.
