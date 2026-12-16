@@ -308,3 +308,5 @@ input, select, textarea, button, .btn { font-size: 1rem; }
 #maxRealismNote { margin: 6px 0 0; }
 #gmKeyStatus.ok { color: #7cc48a; } #gmKeyStatus.err { color: #e06c5f; }
 .tag-after.max { background: linear-gradient(90deg, #c9a96e, #e6cf9c); color: #1a1612; }
+.perspective-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 8px; }
+#mrProviderStatus:empty { display: none; }

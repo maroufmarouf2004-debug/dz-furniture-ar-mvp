@@ -174,12 +174,16 @@
           <div class="staging-canvas-wrap">
             <canvas id="placementCanvas" width="960" height="600"></canvas>
           </div>
+          <div class="perspective-row">
+            <button type="button" class="btn ghost small" id="resetCorners" disabled>↺ إعادة ضبط المنظور</button>
+            <span class="muted small" id="perspectiveHint">📐 اسحب النقاط الذهبية الأربع في زوايا القطعة لمطابقة زاوية الغرفة (المنظور) قبل التوليد.</span>
+          </div>
           <div class="max-realism" id="maxRealismBox">
             <label class="switch-row">
               <input type="checkbox" id="maxRealism" />
-              <span><strong>واقعية قصوى (تجريبي)</strong> — يعيد الذكاء الاصطناعي رسم القطعة بمنظور غرفتك وإضاءتها وظلّها (Gemini، 30–90 ثانية).</span>
+              <span><strong>واقعية قصوى (تجريبي)</strong> — يضيف الذكاء الاصطناعي ظلّ التلامس ويطابق إضاءة غرفتك حول القطعة (Photoroom بمفتاحك ≈ 10 ثوانٍ، أو Gemini).</span>
             </label>
-            <p class="muted small" id="maxRealismNote">⚠️ قد يغيّر الذكاء الاصطناعي بعض التفاصيل قليلاً (عدد الأبواب، النقوش، اللون). قارن دائماً مع صورة المنتج الأصلية. تتطلب مفتاح Gemini في الإعدادات ⚙️.</p>
+            <p class="muted small" id="maxRealismNote">⚠️ معاينة تقريبية: قد يغيّر الذكاء الاصطناعي بعض التفاصيل قليلاً. «قفل المنتج» يعيد بكسلات القطعة الأصلية، وإذا غيّر الحجم تُعرض النتيجة العادية. المزوّد يُختار من الإعدادات ⚙️.</p>
           </div>
           <div class="actions">
             <button class="btn primary" id="generateBtn">✨ توليد المعاينة <small>(يستهلك معاينة واحدة)</small></button>
@@ -226,8 +230,24 @@
         <p class="muted small hidden" id="prSandboxNote">ℹ️ هذا مفتاح تجريبي (<span dir="ltr">sandbox_</span>): مجاني لكن الصور الناتجة تحمل علامة Photoroom المائية. مفتاح الإنتاج يزيلها.</p>
       </section>
 
+      <section class="settings-block" aria-labelledby="mrTitle">
+        <h3 id="mrTitle">واقعية قصوى (تجريبي) — المزوّد</h3>
+        <label class="field block"><span>مزوّد الذكاء الاصطناعي</span>
+          <span class="select-wrap"><select id="mrProvider">
+            <option value="photoroom">Photoroom (مفتاحك الحالي)</option>
+            <option value="gemini">Gemini (اختياري، يتطلب فوترة Google)</option>
+          </select></span>
+        </label>
+        <label class="switch-row">
+          <input type="checkbox" id="mrProductLock" checked />
+          <span><strong>قفل المنتج</strong> — يعيد بكسلات صورة القطعة الأصلية حيث لم يغيّرها الذكاء الاصطناعي إلا قليلاً، ويحتفظ بالظلال والإضاءة عند الحواف (مستحسن).</span>
+        </label>
+        <p class="small" id="mrProviderStatus" role="status" aria-live="polite"></p>
+        <p class="muted small">Photoroom «Edit with AI»: يُرسل فقط جزءاً مقصوصاً حول القطعة (دقة أعلى للقطعة)، ثم يُلصق في صورتك الأصلية — بقية الغرفة لا تتغيّر. يستهلك صورة واحدة من رصيد Photoroom.</p>
+      </section>
+
       <section class="settings-block" aria-labelledby="gmTitle">
-        <h3 id="gmTitle">واقعية قصوى (تجريبي) — مفتاح Gemini</h3>
+        <h3 id="gmTitle">واقعية قصوى — مفتاح Gemini (اختياري)</h3>
         <label class="field block"><span>مفتاح Google AI Studio (Gemini)</span>
           <span class="key-row">
             <input type="password" id="gmKey" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="AIza…" />

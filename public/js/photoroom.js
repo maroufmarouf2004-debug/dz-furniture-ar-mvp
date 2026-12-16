@@ -225,6 +225,16 @@ async function sendFetch(fetchImpl, req, timeoutMs, { browser }) {
 }
 
 /**
+ * Sends any built Photoroom request (parts) and returns the image as a data URL; throws PhotoroomError.
+ * Used by Edit with AI («واقعية قصوى», public/js/editai.js) with the same transports as staging.
+ */
+export async function sendPhotoroomRequest(req, { native = nativeHttp(), fetchImpl = typeof fetch !== 'undefined' ? fetch : null, timeoutMs = 90000 } = {}) {
+  if (native) return sendNative(native, req, timeoutMs);
+  if (!fetchImpl) throw new PhotoroomError('NETWORK');
+  return sendFetch(fetchImpl, req, timeoutMs, { browser: typeof window !== 'undefined' });
+}
+
+/**
  * Direct staging with the user's own key. Returns a data URL of the staged image.
  * native: Capacitor native HTTP function (APK) or null → fetch (browser; may hit CORS).
  */

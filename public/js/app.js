@@ -1,5 +1,6 @@
 import { api, getApiBase, setApiBase, getPhotoroomKey, setPhotoroomKey, clearPhotoroomKey, testPhotoroomKey, photoroomErrorAr, isSandboxKey, getMode,
-  getGeminiKey, setGeminiKey, clearGeminiKey, testGeminiKeyNow, geminiErrorAr, enhanceMaxRealism } from './api.js';
+  getGeminiKey, setGeminiKey, clearGeminiKey, testGeminiKeyNow, geminiErrorAr, enhanceMaxRealism,
+  getMaxRealismProvider, setMaxRealismProvider, getProductLock, setProductLock, maxRealismAvailable, maxRealismErrorAr } from './api.js';
 import { Viewer3D } from './viewer3d.js';
 import { RoomStager } from './staging.js';
 import { CameraMode } from './camera.js';
@@ -17,6 +18,7 @@ let viewer, stager, camera, plan;
 async function init() {
   viewer = new Viewer3D($('threeContainer'));
   stager = new RoomStager($('placementCanvas'));
+  if (/[?&]e2e\b/.test(location.search)) window.__dariStager = stager; // test hook (UI smoke tests only)
   camera = new CameraMode({ stage: $('camStage'), video: $('camVideo'), photo: $('camPhoto'), overlay: $('camOverlay'), onStatus: camStatus });
   plan = new FloorPlan($('floorPlan'), { onChange: planInfo });
 
@@ -344,7 +346,9 @@ async function runStage(shot, from) {
 // «واقعية قصوى» (opt-in, experimental): the standard result is already on screen and stays the fallback.
 async function runMaxRealism(shot, standard, standardNote) {
   const status = $('stagingStatus');
-  status.textContent = '⏳ واقعية قصوى: الذكاء الاصطناعي يعيد رسم القطعة (30–90 ثانية)…';
+  const provider = getMaxRealismProvider();
+  const pr = provider === 'photoroom';
+  status.textContent = pr ? '⏳ واقعية قصوى: Photoroom يضيف الظل ويطابق الإضاءة حول القطعة (≈ 10 ثوانٍ)…' : '⏳ واقعية قصوى: الذكاء الاصطناعي يعيد رسم القطعة (30–90 ثانية)…';
   toast('⏳ واقعية قصوى قيد التنفيذ — النتيجة العادية معروضة الآن.', 5000);
   try {
     const mr = await enhanceMaxRealism({ shot, standard, item: state.selected });
@@ -353,12 +357,19 @@ async function runMaxRealism(shot, standard, standardNote) {
     $('downloadResult').setAttribute('download', 'dari-ar-max-realism.jpg');
     $('afterTag').textContent = 'بعد · واقعية قصوى';
     $('afterTag').classList.add('ai', 'max');
-    $('resultNote').textContent = `واقعية قصوى (تجريبي، Gemini${mr.via === 'server' ? ' عبر الخادم' : ' بمفتاحك'}): أُعيد رسم القطعة بمنظور الغرفة وإضاءتها${mr.roomLocked ? '، وبقيت الغرفة كما هي خارج منطقة القطعة' : ''}. ⚠️ قد يغيّر الذكاء الاصطناعي بعض التفاصيل قليلاً — قارن مع صورة المنتج الأصلية. ${standard.disclaimer}`;
+    const who = mr.provider === 'photoroom'
+      ? `Photoroom Edit with AI${mr.via === 'server' ? ' عبر الخادم' : ' بمفتاحك'}`
+      : `Gemini${mr.via === 'server' ? ' عبر الخادم' : ' بمفتاحك'}`;
+    const how = mr.provider === 'photoroom'
+      ? `أُضيف ظلّ التلامس وطوبقت الإضاءة حول القطعة فقط${mr.productLocked ? '، مع «قفل المنتج» (بكسلات القطعة الأصلية)' : ''}، وبقيت الغرفة كما هي خارج منطقة القطعة`
+      : `أُعيد رسم القطعة بمنظور الغرفة وإضاءتها${mr.roomLocked ? '، وبقيت الغرفة كما هي خارج منطقة القطعة' : ''}`;
+    const sandbox = mr.provider === 'photoroom' && mr.via === 'direct' && isSandboxKey(getPhotoroomKey()) ? ' — مفتاح sandbox: تظهر علامة Photoroom المائية حول القطعة' : '';
+    $('resultNote').textContent = `واقعية قصوى (تجريبي، ${who}): ${how}${sandbox}. ⚠️ معاينة تقريبية: قد يغيّر الذكاء الاصطناعي بعض التفاصيل قليلاً — قارن مع صورة المنتج الأصلية. ${standard.disclaimer}`;
     status.textContent = '✅ تمت المعاينة (واقعية قصوى)';
     $('toast').classList.remove('show');
   } catch (e) {
-    console.warn('[max-realism]', e.code || e.message, e.status || '', e.detail || '');
-    const msg = geminiErrorAr(e);
+    console.warn('[max-realism]', provider, e.code || e.message, e.status || '', e.detail || '');
+    const msg = maxRealismErrorAr(e);
     $('resultNote').textContent = `⚠️ تعذّرت «الواقعية القصوى»: ${msg} عُرضت النتيجة العادية. ${standardNote || ''}${standard.disclaimer}`;
     status.textContent = '⚠️ النتيجة العادية (فشلت الواقعية القصوى)';
     toast(msg, 7000);
@@ -401,6 +412,8 @@ function bindEvents() {
   };
   $('wallWidth').oninput = (e) => stager.setWallWidth(e.target.value);
   $('scaleTweak').oninput = (e) => stager.setTweak(e.target.value);
+  stager.onCornersChange = (on) => { $('resetCorners').disabled = !on; };
+  $('resetCorners').onclick = () => stager.resetCorners();
   $('generateBtn').onclick = generate;
   $('compareSlider').oninput = (e) => setCompare(e.target.value);
 
@@ -420,6 +433,7 @@ function bindEvents() {
     syncSandboxNote();
     $('gmKey').value = getGeminiKey();
     setGmVisible(false); gmStatus(getGeminiKey() ? 'مفتاح Gemini محفوظ على هذا الهاتف.' : 'لا يوجد مفتاح Gemini محفوظ.');
+    $('mrProvider').value = getMaxRealismProvider(); $('mrProductLock').checked = getProductLock(); mrProviderStatus();
     $('settings').showModal();
   };
   $('saveSettings').onclick = () => { setApiBase($('apiBase').value); setTimeout(() => location.reload(), 50); };
@@ -429,8 +443,10 @@ function bindEvents() {
   $('maxRealism').checked = localStorage.getItem(MR_KEY) === '1';
   $('maxRealism').onchange = (e) => {
     localStorage.setItem(MR_KEY, e.target.checked ? '1' : '0');
-    if (e.target.checked && !getGeminiKey() && !state.config?.maxRealism) toast('أضف مفتاح Gemini في الإعدادات ⚙️ لتفعيل الواقعية القصوى.', 5000);
+    if (e.target.checked && !maxRealismAvailable()) toast(getMaxRealismProvider() === 'gemini' ? 'أضف مفتاح Gemini في الإعدادات ⚙️ أو اختر Photoroom كمزوّد.' : 'أضف مفتاح Photoroom في الإعدادات ⚙️ لتفعيل الواقعية القصوى.', 5000);
   };
+  $('mrProvider').onchange = (e) => { setMaxRealismProvider(e.target.value); mrProviderStatus(); };
+  $('mrProductLock').onchange = (e) => setProductLock(e.target.checked);
   document.addEventListener('visibilitychange', () => { if (document.hidden && state.view === 'camera') camera.stop(); else if (!document.hidden && state.view === 'camera') startCamera(); });
 }
 
@@ -452,12 +468,13 @@ function bindKeySettings() {
     if (/\s/.test(k) || k.length < 10) return keyStatus('المفتاح يبدو غير صحيح (قصير أو يحتوي مسافات).', 'err');
     setPhotoroomKey(k);
     const mode = await refreshModeAfterKeyChange();
+    mrProviderStatus();
     keyStatus(mode === 'server' ? 'تم الحفظ. ملاحظة: الخادم المضبوط له الأولوية حالياً.' : 'تم حفظ المفتاح على هذا الهاتف. الدمج سيتم بالذكاء الاصطناعي عبر Photoroom.', 'ok');
   };
   $('prKeyDelete').onclick = async () => {
     clearPhotoroomKey(); $('prKey').value = ''; syncSandboxNote();
     await refreshModeAfterKeyChange();
-    keyStatus('تم حذف المفتاح من هذا الهاتف.', 'ok');
+    keyStatus('تم حذف المفتاح من هذا الهاتف.', 'ok'); mrProviderStatus();
   };
   $('prKeyTest').onclick = async () => {
     const k = $('prKey').value.trim();
@@ -477,6 +494,14 @@ function bindKeySettings() {
   };
 }
 
+function mrProviderStatus() {
+  const p = $('mrProvider').value, el = $('mrProviderStatus');
+  const ok = maxRealismAvailable(p);
+  el.textContent = ok ? (p === 'photoroom' ? '✅ سيُستخدم مفتاح Photoroom المحفوظ (لا حاجة لفوترة Gemini).' : '✅ سيُستخدم مفتاح Gemini.')
+    : (p === 'photoroom' ? '⚠️ لا يوجد مفتاح Photoroom محفوظ بعد — أضفه في الأعلى.' : '⚠️ لا يوجد مفتاح Gemini محفوظ بعد — أضفه في الأسفل.');
+  el.className = 'small' + (ok ? ' ok' : ' err');
+}
+
 // ---------------- settings: user's Gemini key for «واقعية قصوى» (this device only) ----------------
 function gmStatus(msg, kind = '') { const el = $('gmKeyStatus'); el.textContent = msg; el.className = 'small' + (kind ? ` ${kind}` : ''); }
 function setGmVisible(on) { $('gmKey').type = on ? 'text' : 'password'; $('gmKeyToggle').textContent = on ? 'إخفاء' : 'إظهار'; $('gmKeyToggle').setAttribute('aria-pressed', String(on)); }
@@ -486,7 +511,7 @@ function bindGeminiSettings() {
     const k = $('gmKey').value.trim();
     if (!k) return gmStatus('أدخل المفتاح أولاً.', 'err');
     if (/\s/.test(k) || k.length < 20) return gmStatus('المفتاح يبدو غير صحيح (قصير أو يحتوي مسافات).', 'err');
-    setGeminiKey(k);
+    setGeminiKey(k); mrProviderStatus();
     gmStatus('تم حفظ مفتاح Gemini على هذا الهاتف. فعّل «واقعية قصوى» تحت صورة الغرفة.', 'ok');
   };
   $('gmKeyDelete').onclick = () => { clearGeminiKey(); $('gmKey').value = ''; gmStatus('تم حذف مفتاح Gemini من هذا الهاتف.', 'ok'); };

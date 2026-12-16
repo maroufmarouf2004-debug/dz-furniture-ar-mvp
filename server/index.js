@@ -7,6 +7,10 @@ const { getConfig } = require('./lib/env');
 const { QuotaService } = require('./services/quota');
 const { stageRoom } = require('./services/aiStaging');
 const { stageWithGemini } = require('./services/providers/gemini');
+const { stageWithPhotoroomEditAI } = require('./services/providers/photoroomEditAI');
+
+/** «واقعية قصوى» providers this server has keys for (Photoroom first: it is the default). */
+const mrProviders = (config) => [config.photoroomApiKey && 'photoroom', config.geminiApiKey && 'gemini'].filter(Boolean);
 
 const ROOT = path.join(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -79,7 +83,8 @@ function createServer(config = getConfig(), quota = new QuotaService({ limit: co
     }
     try {
       if (req.method === 'GET' && p === '/api/health') {
-        return sendJson(res, 200, { ok: true, mockMode: config.mockMode, maxRealism: !!config.geminiApiKey });
+        const providers = mrProviders(config);
+        return sendJson(res, 200, { ok: true, mockMode: config.mockMode, maxRealism: providers.length > 0, maxRealismProviders: providers });
       }
       if (req.method === 'GET' && p === '/api/config') {
         // Public config only — never expose keys.
@@ -87,7 +92,8 @@ function createServer(config = getConfig(), quota = new QuotaService({ limit: co
           mockMode: config.mockMode,
           freePreviews: config.freePreviews,
           aiProvider: config.mockMode ? 'mock' : config.aiProvider,
-          maxRealism: !!config.geminiApiKey,
+          maxRealism: mrProviders(config).length > 0,
+          maxRealismProviders: mrProviders(config),
         });
       }
       if (req.method === 'GET' && p === '/api/catalog') {
@@ -138,9 +144,13 @@ function createServer(config = getConfig(), quota = new QuotaService({ limit: co
         }
       }
       if (req.method === 'POST' && p === '/api/stage/max-realism') {
-        // body: { furnitureId, guideImage (room + product placement guide, data URL), canvas:{width,height} }
-        if (!config.geminiApiKey) return sendJson(res, 501, { error: 'MAX_REALISM_DISABLED', code: 'MISSING_KEY' });
+        // body: { provider: 'photoroom' | 'gemini' (default: first available), furnitureId,
+        //         guideImage (photoroom: the guide CROP around the product; gemini: full guide), referenceImage?, canvas:{width,height} }
+        const providers = mrProviders(config);
+        if (!providers.length) return sendJson(res, 501, { error: 'MAX_REALISM_DISABLED', code: 'MISSING_KEY' });
         const body = await readBody(req, config.maxUploadMb * 1024 * 1024 * 2);
+        const provider = body.provider || providers[0];
+        if (!providers.includes(provider)) return sendJson(res, 501, { error: 'PROVIDER_DISABLED', code: 'MISSING_KEY', providers });
         const item = loadCatalog().items.find((i) => i.id === body.furnitureId);
         if (!item) return sendJson(res, 400, { error: 'UNKNOWN_FURNITURE' });
         if (!/^data:image\//.test(body.guideImage || '') || !body.canvas) return sendJson(res, 400, { error: 'INVALID_IMAGE', code: 'INVALID_IMAGE' });
@@ -148,13 +158,15 @@ function createServer(config = getConfig(), quota = new QuotaService({ limit: co
         const after = quota.consume(cid);
         if (!after) return sendJson(res, 402, { error: 'QUOTA_EXCEEDED', quota: quota.status(cid) });
         try {
-          const r = await stageWithGemini({ guideDataUrl: body.guideImage, item, canvas: body.canvas, config });
+          const r = provider === 'photoroom'
+            ? await stageWithPhotoroomEditAI({ guideDataUrl: body.guideImage, referenceImage: body.referenceImage, item, config })
+            : { ...(await stageWithGemini({ guideDataUrl: body.guideImage, item, canvas: body.canvas, config })), provider: 'gemini' };
           return sendJson(res, 200, { ...r, quota: after, roomLock: 'client' });
         } catch (e) {
           quota.refund(cid);
           const code = e.code || 'PROVIDER_ERROR';
-          const status = code === 'INVALID_IMAGE' || code === 'SAFETY' ? 400 : code === 'RATE_LIMIT' ? 429 : 502;
-          return sendJson(res, status, { error: code, code, quota: quota.status(cid) });
+          const status = ['INVALID_IMAGE', 'SAFETY', 'BAD_REQUEST'].includes(code) ? 400 : code === 'RATE_LIMIT' ? 429 : 502;
+          return sendJson(res, status, { error: code, code, provider, quota: quota.status(cid) });
         }
       }
       if (p.startsWith('/api/')) return sendJson(res, 404, { error: 'NOT_FOUND' });
