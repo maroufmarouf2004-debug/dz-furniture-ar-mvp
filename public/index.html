@@ -198,7 +198,16 @@
             <div class="before-clip" id="beforeClip"><img id="beforeImg" alt="قبل" /></div>
             <input type="range" id="compareSlider" min="0" max="100" value="50" aria-label="قبل / بعد" />
             <span class="tag tag-before">قبل</span><span class="tag tag-after" id="afterTag">بعد</span>
+            <div class="price-tag hidden" id="priceTag" dir="rtl">
+              <span class="pt-pin" aria-hidden="true"></span>
+              <div class="pt-card">
+                <span class="pt-name" id="ptName"></span>
+                <span class="pt-price" id="ptPrice"></span>
+                <button type="button" class="pt-buy" id="ptBuy">🛒 شراء</button>
+              </div>
+            </div>
           </div>
+          <label class="switch-row tag-toggle"><input type="checkbox" id="showPriceTag" checked /><span><strong>ملصق السعر</strong> — يظهر سعر القطعة وزر «شراء» فوقها، ويُضاف إلى الصورة المحمّلة.</span></label>
           <p class="muted small" id="resultNote"></p>
           <a class="btn secondary" id="downloadResult" download="dari-ar-preview.png">⬇️ تحميل الصورة</a>
         </div>
@@ -274,6 +283,33 @@
       <div class="actions">
         <button class="btn primary" id="saveSettings" value="save">حفظ الخادم وإعادة التحميل</button>
         <button class="btn ghost" value="cancel">إغلاق</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="buySheet" class="glass buy-sheet">
+    <form method="dialog" id="buyForm" novalidate>
+      <div class="bs-head">
+        <img id="bsImg" alt="" />
+        <div>
+          <h2 id="bsName"></h2>
+          <p class="muted small" id="bsShop"></p>
+        </div>
+      </div>
+      <dl class="bs-sum">
+        <dt>السعر</dt><dd id="bsPrice"></dd>
+        <dt>التوصيل</dt><dd id="bsDelivery"></dd>
+        <dt class="total">المجموع</dt><dd class="total" id="bsTotal"></dd>
+      </dl>
+      <p class="muted small" id="bsPay"></p>
+      <label class="field block"><span>الاسم الكامل</span><input type="text" id="bsCustName" autocomplete="name" /></label>
+      <label class="field block"><span>رقم الهاتف</span><input type="tel" id="bsPhone" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="0550 12 34 56" /></label>
+      <label class="field block"><span>العنوان (الولاية، البلدية، الحي)</span><input type="text" id="bsAddress" autocomplete="street-address" /></label>
+      <p class="small err" id="bsError" role="alert"></p>
+      <p class="warning small">طلب تجريبي: المحلات افتراضية في هذا الإصدار، لا يُرسل الطلب إلى أي محل ولا يُدفع أي مبلغ. يُحفظ على هذا الهاتف فقط.</p>
+      <div class="actions">
+        <button type="button" class="btn primary" id="bsConfirm">تأكيد الطلب — الدفع عند الاستلام</button>
+        <button class="btn ghost" value="cancel">إلغاء</button>
       </div>
     </form>
   </dialog>

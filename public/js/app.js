@@ -5,6 +5,7 @@ import { Viewer3D } from './viewer3d.js';
 import { RoomStager } from './staging.js';
 import { CameraMode } from './camera.js';
 import { evaluateFit, FIT_LABELS, FloorPlan, loadRoom, saveRoom, roomWallWidth } from './roomfit.js';
+import { tagAnchor, coveredByBefore, bakePriceTag, orderTotal, validateOrder } from './pricetag.js';
 
 const $ = (id) => document.getElementById(id);
 const fmtDzd = (n) => new Intl.NumberFormat('fr-DZ').format(n) + ' دج';
@@ -193,10 +194,12 @@ function renderDetails(it) {
       <button class="btn primary" id="toCamera">📷 جرّبها بالكاميرا</button>
       <button class="btn secondary" id="toStaging">ضعها في صورة غرفتي</button>
       <button class="btn ghost" id="toPlan">مخطط الغرفة</button>
+      <button class="btn secondary" id="toBuy">🛒 شراء</button>
     </div>`;
   $('toCamera').onclick = () => showView('camera');
   $('toStaging').onclick = () => { showView('room'); $('staging').scrollIntoView({ behavior: 'smooth' }); };
   $('toPlan').onclick = () => showView('room');
+  $('toBuy').onclick = () => openBuy(it);
 }
 
 function setStageMode(mode) {
@@ -328,6 +331,7 @@ async function runStage(shot, from) {
     else note = `تم الدمج بالذكاء الاصطناعي (${res.provider}). `;
     $('resultNote').textContent = note + res.disclaimer;
     $('compareWrap').classList.remove('hidden');
+    setResultTag(shot, state.selected, res.resultDataUrl, 'dari-ar-preview');
     setCompare(50);
     status.textContent = res.fallback ? '⚠️ معاينة تقريبية (فشل الذكاء الاصطناعي)' : '✅ تمت المعاينة';
     if (res.fallback) toast(res.notice, 6000); else $('toast').classList.remove('show');
@@ -353,8 +357,7 @@ async function runMaxRealism(shot, standard, standardNote) {
   try {
     const mr = await enhanceMaxRealism({ shot, standard, item: state.selected });
     $('afterImg').src = mr.resultDataUrl;
-    $('downloadResult').href = mr.resultDataUrl;
-    $('downloadResult').setAttribute('download', 'dari-ar-max-realism.jpg');
+    setResultTag(shot, state.selected, mr.resultDataUrl, 'dari-ar-max-realism');
     $('afterTag').textContent = 'بعد · واقعية قصوى';
     $('afterTag').classList.add('ai', 'max');
     const who = mr.provider === 'photoroom'
@@ -379,6 +382,80 @@ async function runMaxRealism(shot, standard, standardNote) {
 function setCompare(v) {
   $('compareSlider').value = v;
   $('beforeImg').style.clipPath = `inset(0 ${100 - v}% 0 0)`;
+  syncPriceTag();
+}
+
+// ---------------- ملصق السعر + شراء ----------------
+const TAG_KEY = 'dari-ar-price-tag';
+const ORDERS_KEY = 'dari-ar-demo-orders';
+const result = { anchor: null, item: null, src: '', base: 'dari-ar-preview', bakeToken: 0 };
+
+function setResultTag(shot, item, src, base) {
+  result.anchor = tagAnchor(shot.placement, shot.canvas);
+  result.item = item; result.src = src; result.base = base;
+  $('ptName').textContent = item.name;
+  $('ptPrice').textContent = fmtDzd(item.priceDzd);
+  const t = $('priceTag');
+  t.style.left = `${result.anchor.x * 100}%`; t.style.top = `${result.anchor.y * 100}%`;
+  t.classList.toggle('below', result.anchor.below);
+  syncPriceTag();
+  requestAnimationFrame(() => fitPriceTag());
+  updateDownload();
+}
+
+// Keep the card clear of the «قبل/بعد» badges and inside the image on small screens.
+function fitPriceTag() {
+  const t = $('priceTag'), box = $('compareBox'), card = t.querySelector('.pt-card');
+  if (!result.anchor || t.classList.contains('hidden')) return;
+  const bh = box.clientHeight, bw = box.clientWidth, ch = card.offsetHeight, cw = card.offsetWidth;
+  const pinY = result.anchor.y * bh;
+  const below = result.anchor.below || pinY - ch - 14 < 44;
+  t.classList.toggle('below', below && pinY + ch + 14 < bh - 40 ? true : below && !(pinY - ch - 14 >= 0));
+  const pinX = result.anchor.x * bw, half = cw / 2 + 6;
+  card.style.marginLeft = `${Math.round(Math.min(Math.max(pinX, half), bw - half) - pinX)}px`;
+}
+window.addEventListener('resize', () => fitPriceTag());
+
+function syncPriceTag() {
+  const t = $('priceTag'); if (!t || !result.anchor) return;
+  t.classList.toggle('hidden', !$('showPriceTag').checked);
+  t.classList.toggle('off', coveredByBefore(result.anchor, $('compareSlider').value));
+}
+
+async function updateDownload() {
+  const a = $('downloadResult'), token = ++result.bakeToken;
+  a.href = result.src; a.setAttribute('download', `${result.base}.jpg`);
+  if (!$('showPriceTag').checked || !result.anchor) return;
+  try {
+    const baked = await bakePriceTag(result.src, result.anchor, { name: result.item.name, priceDzd: result.item.priceDzd });
+    if (token === result.bakeToken) { a.href = baked; a.setAttribute('download', `${result.base}-price.jpg`); }
+  } catch (e) { console.warn('[price-tag] bake', e); }
+}
+
+function openBuy(it) {
+  if (!it) return;
+  const labels = state.catalog.paymentMethodsLabels;
+  $('bsImg').src = it.cutout || it.image || state.thumbs[it.id] || ''; $('bsImg').alt = it.name;
+  $('bsName').textContent = it.name;
+  $('bsShop').textContent = `${it.shop} · ${it.wilaya}`;
+  $('bsPrice').textContent = fmtDzd(it.priceDzd);
+  $('bsDelivery').textContent = `${fmtDzd(it.delivery.feeDzd)} · ${it.delivery.days}`;
+  $('bsTotal').textContent = fmtDzd(orderTotal(it));
+  $('bsPay').textContent = `طرق الدفع: ${it.paymentMethods.map((p) => labels[p]).join(' · ')} · ${it.delivery.assembly}`;
+  $('bsError').textContent = '';
+  const last = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]').at(-1);
+  if (last) { $('bsCustName').value ||= last.name; $('bsPhone').value ||= last.phone; $('bsAddress').value ||= last.address; }
+  $('bsConfirm').onclick = () => {
+    const order = { name: $('bsCustName').value.trim(), phone: $('bsPhone').value.trim(), address: $('bsAddress').value.trim() };
+    const err = validateOrder(order);
+    if (err) { $('bsError').textContent = err; return; }
+    const list = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
+    list.push({ ...order, itemId: it.id, totalDzd: orderTotal(it), at: new Date().toISOString() });
+    localStorage.setItem(ORDERS_KEY, JSON.stringify(list.slice(-20)));
+    $('buySheet').close();
+    toast(`✅ تم تسجيل طلب تجريبي: ${it.name} — ${fmtDzd(orderTotal(it))} (الدفع عند الاستلام)`, 5000);
+  };
+  $('buySheet').showModal();
 }
 
 // ---------------- events ----------------
@@ -416,6 +493,9 @@ function bindEvents() {
   $('resetCorners').onclick = () => stager.resetCorners();
   $('generateBtn').onclick = generate;
   $('compareSlider').oninput = (e) => setCompare(e.target.value);
+  $('showPriceTag').checked = localStorage.getItem(TAG_KEY) !== '0';
+  $('showPriceTag').onchange = (e) => { localStorage.setItem(TAG_KEY, e.target.checked ? '1' : '0'); syncPriceTag(); updateDownload(); };
+  $('ptBuy').onclick = (e) => { e.stopPropagation(); openBuy(result.item || state.selected); };
 
   $('camWall').oninput = (e) => camera.setViewWidth(e.target.value);
   $('camFile').onchange = onCamFile;
