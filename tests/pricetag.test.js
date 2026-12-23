@@ -9,7 +9,7 @@ test('price tag: pinned on the product, card above or below, clamped inside the 
   const { tagAnchor } = await load();
   const c = { width: 1000, height: 600 };
   const a = tagAnchor({ x: 400, y: 300, w: 200, h: 200 }, c);
-  assert.equal(a.x, 0.5); assert.ok(Math.abs(a.y - (344 / 600)) < 1e-9); assert.equal(a.below, false);
+  assert.equal(a.x, 0.5); assert.ok(Math.abs(a.y - (360 / 600)) < 1e-9); assert.equal(a.below, false);
   assert.equal(tagAnchor({ x: 400, y: 10, w: 200, h: 100 }, c).below, true); // no room above -> card below
   assert.equal(tagAnchor({ x: -100, y: 300, w: 120, h: 100 }, c).x, 0.14);  // clamped
   assert.deepEqual(tagAnchor(null, c), { x: 0.5, y: 0.35, below: false });

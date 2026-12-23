@@ -14,44 +14,37 @@ export function tagAnchor(placement, canvas) {
   const W = Math.max(1, canvas?.width || 1), H = Math.max(1, canvas?.height || 1);
   if (!placement || !(placement.w > 0) || !(placement.h > 0)) return { x: 0.5, y: 0.35, below: false };
   const cx = (placement.x + placement.w / 2) / W;
-  const pinY = (placement.y + placement.h * 0.22) / H;
-  return { x: clamp(cx, 0.14, 0.86), y: clamp(pinY, 0.04, 0.96), below: pinY < 0.3 };
+  const pinY = (placement.y + placement.h * 0.3) / H;
+  return { x: clamp(cx, 0.14, 0.86), y: clamp(pinY, 0.04, 0.96), below: pinY < 0.15 };
 }
 
 /** Is the pin hidden under the «قبل» side of the compare slider (before covers the left v%)? */
 export function coveredByBefore(anchor, sliderPct) { return anchor.x * 100 < Number(sliderPct); }
 
-/** Draw the tag onto a 2D context at the anchor (used for the downloadable image). */
-export function drawPriceTag(ctx, W, H, anchor, { name, priceDzd, buyLabel = 'شراء' }) {
-  const s = Math.max(0.6, Math.min(2.2, W / 900));
+/** Draw the compact tag (pin + small pill: price + «شراء» chip) onto a 2D context — used for the download. */
+export function drawPriceTag(ctx, W, H, anchor, { priceDzd, buyLabel = 'شراء' }) {
+  const s = Math.max(0.6, Math.min(2, W / 1000));
   const px = anchor.x * W, py = anchor.y * H;
   const font = '"Tajawal", system-ui, sans-serif';
   ctx.save();
-  ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const title = String(name || '');
-  const price = fmtDzd(priceDzd);
-  ctx.font = `600 ${15 * s}px ${font}`; const tw = ctx.measureText(title).width;
-  ctx.font = `800 ${20 * s}px ${font}`; const pw = ctx.measureText(price).width;
-  const cw = Math.min(W * 0.62, Math.max(tw, pw) + 34 * s), ch = 96 * s, r = 12 * s, gap = 16 * s;
-  const cx = clamp(px, cw / 2 + 6, W - cw / 2 - 6);
-  const top = anchor.below ? py + gap : py - gap - ch;
-  // stem + pin
-  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2 * s;
-  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, anchor.below ? top : top + ch); ctx.stroke();
-  ctx.beginPath(); ctx.arc(px, py, 7 * s, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
-  ctx.beginPath(); ctx.arc(px, py, 4 * s, 0, Math.PI * 2); ctx.fillStyle = '#c9a96e'; ctx.fill();
-  // card
-  ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 14 * s; ctx.shadowOffsetY = 4 * s;
-  roundRect(ctx, cx - cw / 2, top, cw, ch, r); ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.fill();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const price = fmtDzd(priceDzd), buy = buyLabel;
+  ctx.font = `800 ${13 * s}px ${font}`; const pw = ctx.measureText(price).width;
+  ctx.font = `700 ${11 * s}px ${font}`; const bw = ctx.measureText(buy).width + 16 * s;
+  const pad = 4 * s, h = 26 * s, w = pw + bw + 18 * s, gap = 11 * s;
+  const cx = clamp(px, w / 2 + 6, W - w / 2 - 6);
+  const top = anchor.below ? py + gap : py - gap - h;
+  ctx.beginPath(); ctx.arc(px, py, 5.5 * s, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.beginPath(); ctx.arc(px, py, 3 * s, 0, Math.PI * 2); ctx.fillStyle = '#c9a96e'; ctx.fill();
+  ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 8 * s; ctx.shadowOffsetY = 2 * s;
+  roundRect(ctx, cx - w / 2, top, w, h, h / 2); ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.fill();
   ctx.shadowColor = 'transparent';
-  ctx.fillStyle = '#2a2620'; ctx.font = `600 ${15 * s}px ${font}`;
-  ctx.fillText(ellipsize(ctx, title, cw - 20 * s), cx, top + 20 * s);
-  ctx.fillStyle = '#1a140a'; ctx.font = `800 ${20 * s}px ${font}`; ctx.fillText(price, cx, top + 45 * s);
-  // buy button
-  const bw = cw - 20 * s, bh = 26 * s, by = top + ch - bh - 8 * s;
-  const g = ctx.createLinearGradient(0, by, 0, by + bh); g.addColorStop(0, '#e3c891'); g.addColorStop(1, '#c9a96e');
-  roundRect(ctx, cx - bw / 2, by, bw, bh, bh / 2); ctx.fillStyle = g; ctx.fill();
-  ctx.fillStyle = '#1a140a'; ctx.font = `700 ${14 * s}px ${font}`; ctx.fillText(`🛒 ${buyLabel}`, cx, by + bh / 2 + 1);
+  // RTL: buy chip on the left, price on the right
+  const bx = cx - w / 2 + pad, bh = h - 2 * pad;
+  const g = ctx.createLinearGradient(0, top, 0, top + h); g.addColorStop(0, '#e3c891'); g.addColorStop(1, '#c9a96e');
+  roundRect(ctx, bx, top + pad, bw, bh, bh / 2); ctx.fillStyle = g; ctx.fill();
+  ctx.fillStyle = '#1a140a'; ctx.font = `700 ${11 * s}px ${font}`; ctx.fillText(buy, bx + bw / 2, top + h / 2 + 1);
+  ctx.font = `800 ${13 * s}px ${font}`; ctx.fillText(price, bx + bw + 6 * s + pw / 2, top + h / 2 + 1);
   ctx.restore();
 }
 
@@ -68,11 +61,6 @@ export async function bakePriceTag(srcDataUrl, anchor, info) {
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-}
-function ellipsize(ctx, t, max) {
-  if (ctx.measureText(t).width <= max) return t;
-  while (t.length > 1 && ctx.measureText(t + '…').width > max) t = t.slice(0, -1);
-  return t + '…';
 }
 
 /** Order total for the buy sheet (price + delivery fee). */
