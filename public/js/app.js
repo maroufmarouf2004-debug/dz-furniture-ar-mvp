@@ -5,6 +5,7 @@ import { Viewer3D } from './viewer3d.js';
 import { RoomStager } from './staging.js';
 import { CameraMode } from './camera.js';
 import { evaluateFit, FIT_LABELS, FloorPlan, loadRoom, saveRoom, roomWallWidth } from './roomfit.js';
+import { PiecePicker } from './picker.js';
 import { tagAnchor, coveredByBefore, bakePriceTag, orderTotal, validateOrder } from './pricetag.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,7 +15,7 @@ const ICONS = { sofa: '🛋️', table: '☕', wardrobe: '🚪', bedroom: '🛏�
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const state = { catalog: null, items: [], selected: null, config: null, quota: null, room: loadRoom(), thumbs: {}, view: 'catalog' };
-let viewer, stager, camera, plan;
+let viewer, stager, camera, plan, picker;
 
 async function init() {
   viewer = new Viewer3D($('threeContainer'));
@@ -34,6 +35,12 @@ async function init() {
   makeThumbs();
   fillRoomForm();
   applyRoom();
+  picker = new PiecePicker({
+    root: $('pkSheet'), strip: $('pkStrip'), items: state.items,
+    onPick: (it) => { if (state.selected?.id !== it.id) selectItem(it.id); },
+    onPlace: (it) => { if (state.selected?.id !== it.id) selectItem(it.id); fitFloorLine(); camera.resetPlacement(); toast(`✅ ${it.name} في الغرفة`, 1600); },
+  });
+  if (localStorage.getItem('dari-ar-picker-seen')) $('pkSheet').querySelector('.pk-hand')?.remove();
   selectItem(state.items[0].id, { quiet: true });
   bindEvents();
   const start = (location.hash || '').replace('#', '');
@@ -42,6 +49,14 @@ async function init() {
 }
 
 // ---------------- navigation ----------------
+// keep the dropped piece above the picker sheet (its base sits just over the sheet's top edge)
+function fitFloorLine() {
+  const st = $('camStage').getBoundingClientRect(), sh = $('pkSheet').getBoundingClientRect();
+  if (!st.height) return;
+  const top = $('pkSheet').classList.contains('closed') ? st.bottom - 150 : sh.top;
+  camera.floorLine = Math.min(0.86, Math.max(0.45, (top - st.top - 14) / st.height));
+}
+
 function showView(view) {
   if (state.view === 'camera' && view !== 'camera') camera.stop();
   state.view = view;
@@ -49,7 +64,7 @@ function showView(view) {
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === view));
   document.body.classList.toggle('cam-on', view === 'camera');
   history.replaceState(null, '', `#${view}`);
-  if (view === 'camera') startCamera();
+  if (view === 'camera') { fitFloorLine(); startCamera(); requestAnimationFrame(() => picker.sync(state.selected?.id)); }
   if (view === 'room') requestAnimationFrame(() => plan.draw());
   if (view !== 'camera') window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
 }
@@ -168,6 +183,7 @@ function selectItem(id) {
   stager.setItem(it);
   camera.setItem(it);
   plan.setItem(it);
+  if (state.view === 'camera') picker?.sync(it.id);
 }
 
 function renderDetails(it) {
@@ -182,6 +198,7 @@ function renderDetails(it) {
       <dt>الأبعاد</dt><dd>${d.length} × ${d.width} × ${d.height} سم (ط×ع×ا)</dd>
       <dt>الفئة</dt><dd>${esc(it.categoryLabel)}</dd>
       <dt>المادة</dt><dd>${esc(it.material)}</dd>
+      ${it.colors?.length ? `<dt>الألوان المتوفرة</dt><dd class="color-list">${it.colors.map((c) => `<span><i style="background:${c.hex}"></i>${esc(c.name)}</span>`).join('')}</dd>` : ''}
       <dt>المحل / الورشة</dt><dd>${esc(it.shop)}</dd>
       <dt>الولاية</dt><dd>${esc(it.wilaya)}</dd>
       <dt>الدفع</dt><dd>${it.paymentMethods.map((p) => esc(labels[p])).join(' · ')}</dd>
@@ -504,7 +521,11 @@ function bindEvents() {
   $('camCapture').onclick = captureCamera;
   $('camRotL').onclick = () => camera.rotateBy(-15);
   $('camRotR').onclick = () => camera.rotateBy(15);
-  $('camReset').onclick = () => camera.resetPlacement();
+  $('camReset').onclick = () => { fitFloorLine(); camera.resetPlacement(); };
+  const soundIcon = () => ($('pkSound').textContent = picker.sound ? '🔊' : '🔇');
+  soundIcon();
+  $('pkSound').onclick = () => { picker.setSound(!picker.sound); soundIcon(); };
+  $('pkHandle').onclick = () => { $('pkSheet').classList.toggle('closed'); setTimeout(() => { fitFloorLine(); camera.resetPlacement(); }, 380); };
 
   $('openSettings').onclick = () => {
     $('apiBase').value = getApiBase();

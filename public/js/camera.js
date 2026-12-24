@@ -74,7 +74,7 @@ export class CameraMode {
   // Default: base centred, on the floor line in the lower third of the frame.
   resetPlacement() {
     this.userScale = 1; this.userRot = 0; this.flip = false;
-    const p = this.camera && this._floorAtNdc(0, -(FLOOR_LINE * 2 - 1));
+    const p = this.camera && this._floorAtNdc(0, -((this.floorLine || FLOOR_LINE) * 2 - 1));
     if (p) this.anchor.position.set(0, 0, THREE.MathUtils.clamp(p.z, -20, 4)); else this.anchor.position.set(0, 0, 0.6);
     this._apply();
   }

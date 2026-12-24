@@ -352,3 +352,43 @@ input, select, textarea, button, .btn { font-size: 1rem; }
   .pt-card { padding: 2px 2px 2px 7px; gap: 0 5px; }
   .pt-price { font-size: .72rem; } .pt-buy { font-size: .64rem; padding: 2px 7px; }
 }
+
+/* v10: camera piece picker (bottom sheet carousel) + colour badges */
+.pk-sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 8px 0 132px; border-radius: 22px 22px 0 0;
+  background: linear-gradient(180deg, rgba(13,13,15,.86), rgba(13,13,15,.96)); border-top: 1px solid rgba(201,169,110,.55);
+  box-shadow: 0 -8px 30px rgba(0,0,0,.45); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.pk-sheet.closed { transform: translateY(calc(100% - 132px - 22px)); }
+.pk-sheet.closed .pk-head, .pk-sheet.closed .pk-hand { opacity: 0; }
+.pk-handle { display: block; margin: 0 auto 4px; width: 70px; height: 16px; background: none; border: 0; cursor: pointer; padding: 6px 0; }
+.pk-handle span { display: block; height: 4px; border-radius: 4px; background: rgba(243,236,224,.45); }
+.pk-head { position: relative; text-align: center; padding: 0 48px; transition: opacity .3s; }
+.pk-hint { margin: 0 0 6px; font-size: .78rem; color: rgba(243,236,224,.85); line-height: 1.5; }
+.pk-hint span { color: rgba(243,236,224,.6); }
+.pk-sound { position: absolute; left: 10px; top: -4px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06); color: var(--ink); cursor: pointer; font-size: .9rem; }
+.pk-strip { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 14px calc(50% - 56px) 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.pk-strip::-webkit-scrollbar { display: none; }
+.pk-tile { position: relative; flex: 0 0 112px; height: 112px; scroll-snap-align: center; border-radius: 14px; cursor: pointer; touch-action: pan-x;
+  background: radial-gradient(circle at 50% 40%, rgba(201,169,110,.16), rgba(255,255,255,.03) 70%); border: 1px solid rgba(255,255,255,.1);
+  display: grid; place-items: center; transition: transform .2s, border-color .2s, box-shadow .2s; user-select: none; -webkit-user-select: none; }
+.pk-tile img { width: 86%; height: 62%; object-fit: contain; filter: drop-shadow(0 6px 6px rgba(0,0,0,.5)); pointer-events: none; }
+.pk-tile .pk-name { position: absolute; bottom: 5px; left: 4px; right: 4px; text-align: center; font-size: .7rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); opacity: 0; transition: opacity .2s; }
+.pk-tile .pk-up { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); color: var(--gold-2); font-size: .8rem; opacity: 0; transition: opacity .2s; }
+.pk-tile.on { border: 2px solid var(--gold-2); box-shadow: 0 0 0 4px rgba(201,169,110,.18), 0 8px 22px rgba(0,0,0,.45); transform: scale(1.06); }
+.pk-tile.on .pk-name, .pk-tile.on .pk-up { opacity: 1; }
+.pk-tile.fly { animation: pkFly .45s ease-out; }
+@keyframes pkFly { 0% { transform: scale(1.06); } 40% { transform: translateY(-46px) scale(.9); opacity: .6; } 100% { transform: scale(1.06); opacity: 1; } }
+/* colour badge: tag behind the piece (top corner), dots = shop colours */
+.pk-colors { position: absolute; top: -9px; right: 8px; display: flex; align-items: center; gap: 0; padding: 3px 5px; border-radius: 999px;
+  background: rgba(13,13,15,.92); border: 1px solid rgba(201,169,110,.5); z-index: 1; }
+.pk-colors i, .color-list i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.85); margin-inline-start: -3px; box-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.pk-colors i:first-child { margin-inline-start: 0; }
+.pk-colors b { font-size: .6rem; color: var(--gold-2); margin-inline-start: 3px; }
+.pk-hand { position: absolute; left: 50%; top: 86px; font-size: 1.7rem; pointer-events: none; animation: pkHand 1.8s ease-in-out infinite; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+@keyframes pkHand { 0%, 100% { transform: translate(10px, 30px); opacity: 0; } 25% { opacity: 1; } 70% { transform: translate(10px, -14px); opacity: 1; } }
+.color-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.color-list span { display: inline-flex; align-items: center; gap: 5px; }
+.color-list i { margin: 0; width: 13px; height: 13px; }
+body.cam-on .cam-disclaimer { z-index: 3; }
+.pk-sheet.closed .pk-strip { opacity: 0; pointer-events: none; }
+.pk-strip { transition: opacity .25s; }
+.pk-hand { top: 118px; margin-left: 18px; }

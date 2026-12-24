@@ -15,19 +15,53 @@
       "aiFeatures": "exactly 3 back cushions and 3 seat cushions in rust-orange velvet; carved walnut-tone wooden frame with a carved crest at the top centre of the camel-back; rolled arms with carved wood fronts; 4 turned carved legs at the front",
       "category": "sofa",
       "categoryLabel": "أرائك",
-      "dimensionsCm": { "length": 220, "width": 90, "height": 85 },
+      "dimensionsCm": {
+        "length": 220,
+        "width": 90,
+        "height": 85
+      },
       "priceDzd": 145000,
       "shop": "ورشة الأمل للأثاث (تجريبي)",
       "wilaya": "برج بوعريريج",
       "material": "خشب زان + قماش مخملي",
       "color": "#7a4b3a",
-      "paymentMethods": ["COD", "EDAHABIA", "CIB"],
-      "delivery": { "days": "3-6 أيام", "feeDzd": 3500, "assembly": "تركيب مجاني" },
-      "model": { "shape": "sofa", "glb": "", "usdz": "" },
+      "paymentMethods": [
+        "COD",
+        "EDAHABIA",
+        "CIB"
+      ],
+      "delivery": {
+        "days": "3-6 أيام",
+        "feeDzd": 3500,
+        "assembly": "تركيب مجاني"
+      },
+      "model": {
+        "shape": "sofa",
+        "glb": "",
+        "usdz": ""
+      },
       "image": "assets/products/sofa-andalous-3p.webp",
       "cutout": "assets/products/sofa-andalous-3p-cutout.webp",
       "cutoutSpanCm": 245,
-      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية",
+      "colors": [
+        {
+          "name": "صدئي",
+          "hex": "#7a4b3a"
+        },
+        {
+          "name": "أخضر زيتي",
+          "hex": "#4f5b3a"
+        },
+        {
+          "name": "أزرق ملكي",
+          "hex": "#2c3e6b"
+        },
+        {
+          "name": "بيج",
+          "hex": "#cbb79a"
+        }
+      ]
     },
     {
       "id": "sofa-angle-moderne",
@@ -37,19 +71,52 @@
       "aiFeatures": "grey woven fabric; 4 back cushions; chaise section on the right; thin black metal legs; no pillows",
       "category": "sofa",
       "categoryLabel": "أرائك",
-      "dimensionsCm": { "length": 280, "width": 180, "height": 80 },
+      "dimensionsCm": {
+        "length": 280,
+        "width": 180,
+        "height": 80
+      },
       "priceDzd": 210000,
       "shop": "دار الصالون (تجريبي)",
       "wilaya": "الجزائر العاصمة",
       "material": "إسفنج عالي الكثافة + قماش مقاوم للبقع",
       "color": "#8c8f94",
-      "paymentMethods": ["COD", "CIB"],
-      "delivery": { "days": "5-8 أيام", "feeDzd": 5000, "assembly": "تركيب 2000 دج" },
-      "model": { "shape": "sofaL", "glb": "", "usdz": "" },
+      "paymentMethods": [
+        "COD",
+        "CIB"
+      ],
+      "delivery": {
+        "days": "5-8 أيام",
+        "feeDzd": 5000,
+        "assembly": "تركيب 2000 دج"
+      },
+      "model": {
+        "shape": "sofaL",
+        "glb": "",
+        "usdz": ""
+      },
       "image": "assets/products/sofa-angle-moderne.webp",
       "cutout": "assets/products/sofa-angle-moderne-cutout.webp",
       "cutoutSpanCm": 330,
-      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية",
+      "colors": [
+        {
+          "name": "رمادي",
+          "hex": "#8c8f94"
+        },
+        {
+          "name": "أزرق داكن",
+          "hex": "#2f3e55"
+        },
+        {
+          "name": "بيج",
+          "hex": "#d2c3a8"
+        },
+        {
+          "name": "أخضر",
+          "hex": "#5d6b4f"
+        }
+      ]
     },
     {
       "id": "table-basse-noyer",
@@ -59,19 +126,48 @@
       "aiFeatures": "rectangular solid walnut top; 4 slim tapered square legs; 1 lower open shelf; no drawers",
       "category": "table",
       "categoryLabel": "طاولات",
-      "dimensionsCm": { "length": 110, "width": 60, "height": 42 },
+      "dimensionsCm": {
+        "length": 110,
+        "width": 60,
+        "height": 42
+      },
       "priceDzd": 28000,
       "shop": "نجارة الشرق (تجريبي)",
       "wilaya": "قسنطينة",
       "material": "MDF مكسو بقشرة الجوز",
       "color": "#5b3a24",
-      "paymentMethods": ["COD", "EDAHABIA"],
-      "delivery": { "days": "2-4 أيام", "feeDzd": 1500, "assembly": "لا يحتاج تركيب" },
-      "model": { "shape": "table", "glb": "", "usdz": "" },
+      "paymentMethods": [
+        "COD",
+        "EDAHABIA"
+      ],
+      "delivery": {
+        "days": "2-4 أيام",
+        "feeDzd": 1500,
+        "assembly": "لا يحتاج تركيب"
+      },
+      "model": {
+        "shape": "table",
+        "glb": "",
+        "usdz": ""
+      },
       "image": "assets/products/table-basse-noyer.webp",
       "cutout": "assets/products/table-basse-noyer-cutout.webp",
       "cutoutSpanCm": 128,
-      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية",
+      "colors": [
+        {
+          "name": "جوز",
+          "hex": "#5b3a24"
+        },
+        {
+          "name": "أبيض",
+          "hex": "#eeeae2"
+        },
+        {
+          "name": "أسود",
+          "hex": "#222"
+        }
+      ]
     },
     {
       "id": "meida-ronde",
@@ -81,19 +177,43 @@
       "aiFeatures": "round carved wooden tray top with a carved band around the rim; carved base with arched openings between the legs; honey-coloured wood",
       "category": "table",
       "categoryLabel": "طاولات",
-      "dimensionsCm": { "length": 80, "width": 80, "height": 35 },
+      "dimensionsCm": {
+        "length": 80,
+        "width": 80,
+        "height": 35
+      },
       "priceDzd": 19500,
       "shop": "حرفيو القصبة (تجريبي)",
       "wilaya": "تيزي وزو",
       "material": "خشب أرز منحوت يدوياً",
       "color": "#8a5a2b",
-      "paymentMethods": ["COD"],
-      "delivery": { "days": "4-7 أيام", "feeDzd": 1800, "assembly": "جاهزة" },
-      "model": { "shape": "roundTable", "glb": "", "usdz": "" },
+      "paymentMethods": [
+        "COD"
+      ],
+      "delivery": {
+        "days": "4-7 أيام",
+        "feeDzd": 1800,
+        "assembly": "جاهزة"
+      },
+      "model": {
+        "shape": "roundTable",
+        "glb": "",
+        "usdz": ""
+      },
       "image": "assets/products/meida-ronde.webp",
       "cutout": "assets/products/meida-ronde-cutout.webp",
       "cutoutSpanCm": 84,
-      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية",
+      "colors": [
+        {
+          "name": "أرز طبيعي",
+          "hex": "#8a5a2b"
+        },
+        {
+          "name": "بني داكن",
+          "hex": "#4a2f1a"
+        }
+      ]
     },
     {
       "id": "armoire-3-portes",
@@ -103,19 +223,53 @@
       "aiFeatures": "exactly 3 tall doors, the middle door has a full-height mirror; 2 vertical metal bar handles at the same positions as in image 2; light oak finish; plinth base; no drawers",
       "category": "wardrobe",
       "categoryLabel": "خزائن",
-      "dimensionsCm": { "length": 150, "width": 58, "height": 210 },
+      "dimensionsCm": {
+        "length": 150,
+        "width": 58,
+        "height": 210
+      },
       "priceDzd": 68000,
       "shop": "معمل الهضاب للأثاث (تجريبي)",
       "wilaya": "سطيف",
       "material": "خشب مضغوط مقاوم للرطوبة",
       "color": "#d9cdb8",
-      "paymentMethods": ["COD", "EDAHABIA", "CIB"],
-      "delivery": { "days": "4-7 أيام", "feeDzd": 4000, "assembly": "تركيب مجاني في الموقع" },
-      "model": { "shape": "wardrobe", "glb": "", "usdz": "" },
+      "paymentMethods": [
+        "COD",
+        "EDAHABIA",
+        "CIB"
+      ],
+      "delivery": {
+        "days": "4-7 أيام",
+        "feeDzd": 4000,
+        "assembly": "تركيب مجاني في الموقع"
+      },
+      "model": {
+        "shape": "wardrobe",
+        "glb": "",
+        "usdz": ""
+      },
       "image": "assets/products/armoire-3-portes.webp",
       "cutout": "assets/products/armoire-3-portes-cutout.webp",
       "cutoutSpanCm": 160,
-      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية",
+      "colors": [
+        {
+          "name": "عاجي",
+          "hex": "#d9cdb8"
+        },
+        {
+          "name": "أبيض",
+          "hex": "#f2f0ea"
+        },
+        {
+          "name": "رمادي فاتح",
+          "hex": "#b9b9b4"
+        },
+        {
+          "name": "خشبي",
+          "hex": "#9a6b43"
+        }
+      ]
     },
     {
       "id": "chambre-adulte-complete",
@@ -125,19 +279,49 @@
       "aiFeatures": "oak bed frame with an upholstered beige headboard panel; white bedding with 2 pillows; 2 oak bedside tables, each with exactly 1 drawer and 1 open shelf",
       "category": "bedroom",
       "categoryLabel": "غرف نوم",
-      "dimensionsCm": { "length": 200, "width": 170, "height": 120 },
+      "dimensionsCm": {
+        "length": 200,
+        "width": 170,
+        "height": 120
+      },
       "priceDzd": 235000,
       "shop": "أثاث الواحات (تجريبي)",
       "wilaya": "غرداية",
       "material": "خشب زان صلب",
       "color": "#c49a6c",
-      "paymentMethods": ["COD", "EDAHABIA", "CIB"],
-      "delivery": { "days": "7-12 يوماً", "feeDzd": 8000, "assembly": "تركيب مجاني" },
-      "model": { "shape": "bed", "glb": "", "usdz": "" },
+      "paymentMethods": [
+        "COD",
+        "EDAHABIA",
+        "CIB"
+      ],
+      "delivery": {
+        "days": "7-12 يوماً",
+        "feeDzd": 8000,
+        "assembly": "تركيب مجاني"
+      },
+      "model": {
+        "shape": "bed",
+        "glb": "",
+        "usdz": ""
+      },
       "image": "assets/products/chambre-adulte-complete.webp",
       "cutout": "assets/products/chambre-adulte-complete-cutout.webp",
       "cutoutSpanCm": 300,
-      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية",
+      "colors": [
+        {
+          "name": "زان",
+          "hex": "#c49a6c"
+        },
+        {
+          "name": "عاجي",
+          "hex": "#e6dcc8"
+        },
+        {
+          "name": "جوز",
+          "hex": "#5b3a24"
+        }
+      ]
     },
     {
       "id": "bureau-etudiant",
@@ -147,19 +331,49 @@
       "aiFeatures": "white desk top on a thin black metal frame; tall white bookcase on the right with open shelves; no drawers",
       "category": "desk",
       "categoryLabel": "مكاتب",
-      "dimensionsCm": { "length": 120, "width": 60, "height": 75 },
+      "dimensionsCm": {
+        "length": 120,
+        "width": 60,
+        "height": 75
+      },
       "priceDzd": 24500,
       "shop": "ستوديو وهران للأثاث (تجريبي)",
       "wilaya": "وهران",
       "material": "ميلامين أبيض + هيكل معدني أسود",
       "color": "#efefef",
-      "paymentMethods": ["COD", "EDAHABIA", "CIB"],
-      "delivery": { "days": "2-5 أيام", "feeDzd": 2000, "assembly": "تركيب 1000 دج" },
-      "model": { "shape": "desk", "glb": "", "usdz": "" },
+      "paymentMethods": [
+        "COD",
+        "EDAHABIA",
+        "CIB"
+      ],
+      "delivery": {
+        "days": "2-5 أيام",
+        "feeDzd": 2000,
+        "assembly": "تركيب 1000 دج"
+      },
+      "model": {
+        "shape": "desk",
+        "glb": "",
+        "usdz": ""
+      },
       "image": "assets/products/bureau-etudiant.webp",
       "cutout": "assets/products/bureau-etudiant-cutout.webp",
       "cutoutSpanCm": 140,
-      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية",
+      "colors": [
+        {
+          "name": "أبيض",
+          "hex": "#efefef"
+        },
+        {
+          "name": "خشبي",
+          "hex": "#a77b52"
+        },
+        {
+          "name": "أسود",
+          "hex": "#2a2a2a"
+        }
+      ]
     },
     {
       "id": "meuble-tv",
@@ -169,19 +383,48 @@
       "aiFeatures": "white marble-look top; black body; exactly 2 marble-look sliding doors (left and right) and an open centre niche with 1 shelf; 4 thin black metal legs; no handles",
       "category": "storage",
       "categoryLabel": "تخزين",
-      "dimensionsCm": { "length": 180, "width": 40, "height": 50 },
+      "dimensionsCm": {
+        "length": 180,
+        "width": 40,
+        "height": 50
+      },
       "priceDzd": 32000,
       "shop": "ورشة المتيجة (تجريبي)",
       "wilaya": "البليدة",
       "material": "خشب مضغوط بلمسة رخامية",
       "color": "#2f2f33",
-      "paymentMethods": ["COD", "CIB"],
-      "delivery": { "days": "3-5 أيام", "feeDzd": 2500, "assembly": "تركيب مجاني" },
-      "model": { "shape": "tvUnit", "glb": "", "usdz": "" },
+      "paymentMethods": [
+        "COD",
+        "CIB"
+      ],
+      "delivery": {
+        "days": "3-5 أيام",
+        "feeDzd": 2500,
+        "assembly": "تركيب مجاني"
+      },
+      "model": {
+        "shape": "tvUnit",
+        "glb": "",
+        "usdz": ""
+      },
       "image": "assets/products/meuble-tv.webp",
       "cutout": "assets/products/meuble-tv-cutout.webp",
       "cutoutSpanCm": 194,
-      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية"
+      "imageCredit": "صورة توضيحية مولّدة بالذكاء الاصطناعي لقطعة افتراضية",
+      "colors": [
+        {
+          "name": "أسود رخامي",
+          "hex": "#2f2f33"
+        },
+        {
+          "name": "أبيض رخامي",
+          "hex": "#e9e7e2"
+        },
+        {
+          "name": "خشبي",
+          "hex": "#8b5e3c"
+        }
+      ]
     }
   ]
 }
