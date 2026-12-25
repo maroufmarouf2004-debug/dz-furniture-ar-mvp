@@ -1,6 +1,6 @@
 {
   "currency": "DZD",
-  "note": "بيانات تجريبية للعرض فقط. أسماء المحلات والورشات افتراضية والأسعار تقديرية مستوحاة من مستوى السوق الجزائري (2026).",
+  "note": "بيانات تجريبية للعرض فقط. أسماء المحلات وعناوينها ومنشوراتها وتقييماتها افتراضية، والأسعار تقديرية مستوحاة من مستوى السوق الجزائري (2026).",
   "paymentMethodsLabels": {
     "COD": "الدفع عند الاستلام",
     "EDAHABIA": "البطاقة الذهبية (بريد الجزائر)",
@@ -21,8 +21,8 @@
         "height": 85
       },
       "priceDzd": 145000,
-      "shop": "ورشة الأمل للأثاث (تجريبي)",
-      "wilaya": "برج بوعريريج",
+      "shop": "دار الصالون",
+      "wilaya": "الجزائر",
       "material": "خشب زان + قماش مخملي",
       "color": "#7a4b3a",
       "paymentMethods": [
@@ -61,7 +61,8 @@
           "name": "بيج",
           "hex": "#cbb79a"
         }
-      ]
+      ],
+      "shopId": "dar-salon"
     },
     {
       "id": "sofa-angle-moderne",
@@ -77,8 +78,8 @@
         "height": 80
       },
       "priceDzd": 210000,
-      "shop": "دار الصالون (تجريبي)",
-      "wilaya": "الجزائر العاصمة",
+      "shop": "دار الصالون",
+      "wilaya": "الجزائر",
       "material": "إسفنج عالي الكثافة + قماش مقاوم للبقع",
       "color": "#8c8f94",
       "paymentMethods": [
@@ -116,7 +117,8 @@
           "name": "أخضر",
           "hex": "#5d6b4f"
         }
-      ]
+      ],
+      "shopId": "dar-salon"
     },
     {
       "id": "table-basse-noyer",
@@ -132,8 +134,8 @@
         "height": 42
       },
       "priceDzd": 28000,
-      "shop": "نجارة الشرق (تجريبي)",
-      "wilaya": "قسنطينة",
+      "shop": "ستوديو وهران للأثاث",
+      "wilaya": "وهران",
       "material": "MDF مكسو بقشرة الجوز",
       "color": "#5b3a24",
       "paymentMethods": [
@@ -167,7 +169,8 @@
           "name": "أسود",
           "hex": "#222"
         }
-      ]
+      ],
+      "shopId": "oran-studio"
     },
     {
       "id": "meida-ronde",
@@ -183,8 +186,8 @@
         "height": 35
       },
       "priceDzd": 19500,
-      "shop": "حرفيو القصبة (تجريبي)",
-      "wilaya": "تيزي وزو",
+      "shop": "دار الصالون",
+      "wilaya": "الجزائر",
       "material": "خشب أرز منحوت يدوياً",
       "color": "#8a5a2b",
       "paymentMethods": [
@@ -213,7 +216,8 @@
           "name": "بني داكن",
           "hex": "#4a2f1a"
         }
-      ]
+      ],
+      "shopId": "dar-salon"
     },
     {
       "id": "armoire-3-portes",
@@ -229,7 +233,7 @@
         "height": 210
       },
       "priceDzd": 68000,
-      "shop": "معمل الهضاب للأثاث (تجريبي)",
+      "shop": "معمل الهضاب للأثاث",
       "wilaya": "سطيف",
       "material": "خشب مضغوط مقاوم للرطوبة",
       "color": "#d9cdb8",
@@ -269,7 +273,8 @@
           "name": "خشبي",
           "hex": "#9a6b43"
         }
-      ]
+      ],
+      "shopId": "hidhab-meubles"
     },
     {
       "id": "chambre-adulte-complete",
@@ -285,8 +290,8 @@
         "height": 120
       },
       "priceDzd": 235000,
-      "shop": "أثاث الواحات (تجريبي)",
-      "wilaya": "غرداية",
+      "shop": "معمل الهضاب للأثاث",
+      "wilaya": "سطيف",
       "material": "خشب زان صلب",
       "color": "#c49a6c",
       "paymentMethods": [
@@ -321,7 +326,8 @@
           "name": "جوز",
           "hex": "#5b3a24"
         }
-      ]
+      ],
+      "shopId": "hidhab-meubles"
     },
     {
       "id": "bureau-etudiant",
@@ -337,7 +343,7 @@
         "height": 75
       },
       "priceDzd": 24500,
-      "shop": "ستوديو وهران للأثاث (تجريبي)",
+      "shop": "ستوديو وهران للأثاث",
       "wilaya": "وهران",
       "material": "ميلامين أبيض + هيكل معدني أسود",
       "color": "#efefef",
@@ -373,7 +379,8 @@
           "name": "أسود",
           "hex": "#2a2a2a"
         }
-      ]
+      ],
+      "shopId": "oran-studio"
     },
     {
       "id": "meuble-tv",
@@ -389,8 +396,8 @@
         "height": 50
       },
       "priceDzd": 32000,
-      "shop": "ورشة المتيجة (تجريبي)",
-      "wilaya": "البليدة",
+      "shop": "معمل الهضاب للأثاث",
+      "wilaya": "سطيف",
       "material": "خشب مضغوط بلمسة رخامية",
       "color": "#2f2f33",
       "paymentMethods": [
@@ -423,6 +430,167 @@
         {
           "name": "خشبي",
           "hex": "#8b5e3c"
+        }
+      ],
+      "shopId": "hidhab-meubles"
+    }
+  ],
+  "shops": [
+    {
+      "id": "dar-salon",
+      "name": "دار الصالون",
+      "handle": "dar.salon.dz",
+      "wilaya": "الجزائر",
+      "address": "باب الزوار، الجزائر (عنوان تجريبي)",
+      "verified": true,
+      "bio": "صالونات عصرية وأندلسية بتفصيل على المقاس منذ 2009. توصيل لكل الولايات وتركيب مجاني في العاصمة.",
+      "since": "2009",
+      "cover": "assets/products/sofa-angle-moderne.webp",
+      "logo": {
+        "letter": "ص",
+        "color": "#c9a96e"
+      },
+      "followers": 1240,
+      "posts": [
+        {
+          "id": "p-ds-1",
+          "image": "assets/products/sofa-andalous-3p.webp",
+          "caption": "وصلت الأريكة الأندلسية بلون صدئي ✨ متوفرة أيضاً بالأخضر الزيتي والأزرق الملكي.",
+          "date": "2026-12-20",
+          "likes": 86
+        },
+        {
+          "id": "p-ds-2",
+          "image": "assets/products/sofa-angle-moderne.webp",
+          "caption": "صالون الزاوية L — قماش رمادي سهل التنظيف. جرّبه في غرفتك من زر «معاينة في غرفتي».",
+          "date": "2026-12-12",
+          "likes": 142
+        },
+        {
+          "id": "p-ds-3",
+          "image": "assets/products/meida-ronde.webp",
+          "caption": "ميدة تقليدية مستديرة، خشب منقوش يدوياً.",
+          "date": "2026-12-02",
+          "likes": 57
+        }
+      ],
+      "reviews": [
+        {
+          "name": "أمينة ب.",
+          "stars": 5,
+          "text": "الصالون مطابق للصورة والتوصيل في الوقت.",
+          "date": "2026-12-18"
+        },
+        {
+          "name": "كريم ع.",
+          "stars": 4,
+          "text": "جودة ممتازة، تأخر التوصيل يوماً واحداً.",
+          "date": "2026-12-09"
+        },
+        {
+          "name": "سارة م.",
+          "stars": 5,
+          "text": "المعاينة في الغرفة ساعدتني أختار المقاس الصحيح.",
+          "date": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "hidhab-meubles",
+      "name": "معمل الهضاب للأثاث",
+      "handle": "hidhab.meubles",
+      "wilaya": "سطيف",
+      "address": "المنطقة الصناعية، سطيف (عنوان تجريبي)",
+      "verified": false,
+      "bio": "غرف نوم وخزائن من خشب الزان والـMDF. صناعة سطايفية، ضمان سنتين.",
+      "since": "2014",
+      "cover": "assets/products/chambre-adulte-complete.webp",
+      "logo": {
+        "letter": "ه",
+        "color": "#8fa07a"
+      },
+      "followers": 860,
+      "posts": [
+        {
+          "id": "p-hm-1",
+          "image": "assets/products/chambre-adulte-complete.webp",
+          "caption": "غرفة نوم كاملة: سرير، خزانة، تسريحة وطاولتان جانبيتان.",
+          "date": "2026-12-19",
+          "likes": 203
+        },
+        {
+          "id": "p-hm-2",
+          "image": "assets/products/armoire-3-portes.webp",
+          "caption": "خزانة 3 أبواب بمرآة — مقاسات حسب الطلب.",
+          "date": "2026-12-07",
+          "likes": 64
+        },
+        {
+          "id": "p-hm-3",
+          "image": "assets/products/meuble-tv.webp",
+          "caption": "طاولة تلفاز جديدة بلون الجوز.",
+          "date": "2026-11-28",
+          "likes": 38
+        }
+      ],
+      "reviews": [
+        {
+          "name": "يوسف ح.",
+          "stars": 4,
+          "text": "خشب متين والتركيب نظيف.",
+          "date": "2026-12-15"
+        },
+        {
+          "name": "نسرين ق.",
+          "stars": 5,
+          "text": "الخزانة رائعة والتعامل محترم.",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    {
+      "id": "oran-studio",
+      "name": "ستوديو وهران للأثاث",
+      "handle": "oran.studio",
+      "wilaya": "وهران",
+      "address": "حي الصديقية، وهران (عنوان تجريبي)",
+      "verified": false,
+      "bio": "أثاث مكتبي وطاولات بتصميم بسيط للشقق الصغيرة.",
+      "since": "2019",
+      "cover": "assets/products/bureau-etudiant.webp",
+      "logo": {
+        "letter": "و",
+        "color": "#7a9bb8"
+      },
+      "followers": 415,
+      "posts": [
+        {
+          "id": "p-os-1",
+          "image": "assets/products/bureau-etudiant.webp",
+          "caption": "مكتب الطالب — مثالي للغرف الصغيرة، عرض 120 سم.",
+          "date": "2026-12-16",
+          "likes": 49
+        },
+        {
+          "id": "p-os-2",
+          "image": "assets/products/table-basse-noyer.webp",
+          "caption": "طاولة قهوة من خشب الجوز.",
+          "date": "2026-12-05",
+          "likes": 31
+        }
+      ],
+      "reviews": [
+        {
+          "name": "رياض ب.",
+          "stars": 5,
+          "text": "المكتب جميل وسعره معقول.",
+          "date": "2026-12-11"
+        },
+        {
+          "name": "هاجر ل.",
+          "stars": 3,
+          "text": "جيد، لكن اللون أفتح قليلاً من الصورة.",
+          "date": "2026-11-25"
         }
       ]
     }

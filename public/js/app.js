@@ -6,7 +6,11 @@ import { RoomStager } from './staging.js';
 import { CameraMode } from './camera.js';
 import { evaluateFit, FIT_LABELS, FloorPlan, loadRoom, saveRoom, roomWallWidth } from './roomfit.js';
 import { PiecePicker } from './picker.js';
-import { tagAnchor, coveredByBefore, bakePriceTag, orderTotal, validateOrder } from './pricetag.js';
+import { tagAnchor, coveredByBefore, bakePriceTag } from './pricetag.js';
+import { createStore } from './store.js';
+import { createMarket } from './market.js';
+import { RoomEraser } from './eraser.js';
+import { eraseWithPhotoroom, eraseWithGemini, eraseErrorAr } from './erase-ai.js';
 
 const $ = (id) => document.getElementById(id);
 const fmtDzd = (n) => new Intl.NumberFormat('fr-DZ').format(n) + ' دج';
@@ -15,7 +19,7 @@ const ICONS = { sofa: '🛋️', table: '☕', wardrobe: '🚪', bedroom: '🛏�
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const state = { catalog: null, items: [], selected: null, config: null, quota: null, room: loadRoom(), thumbs: {}, view: 'catalog' };
-let viewer, stager, camera, plan, picker;
+let viewer, stager, camera, plan, picker, store, market, eraser;
 
 async function init() {
   viewer = new Viewer3D($('threeContainer'));
@@ -26,6 +30,11 @@ async function init() {
 
   [state.config, state.catalog, state.quota] = await Promise.all([api.config(), api.catalog(), api.quota()]);
   state.items = state.catalog.items;
+  store = createStore({ catalog: state.catalog });
+  market = createMarket({ store, $, esc, fmtDzd, toast, showView, previewInRoom, items: () => state.items });
+  market.bindBuy();
+  eraser = new RoomEraser({ canvas: $('eraseCanvas'), onChange: syncEraser });
+  if (/[?&]e2e\b/.test(location.search)) Object.assign(window, { __darnaStore: store, __darnaMarket: market, __darnaEraser: eraser });
 
   renderMode();
   renderQuota();
@@ -43,9 +52,10 @@ async function init() {
   if (localStorage.getItem('dari-ar-picker-seen')) $('pkSheet').querySelector('.pk-hand')?.remove();
   selectItem(state.items[0].id, { quiet: true });
   bindEvents();
+  await market.refreshOrdersBadge();
   const start = (location.hash || '').replace('#', '');
   if (start === 'viewer') setStageMode('3d');
-  if (['catalog', 'viewer', 'camera', 'room'].includes(start)) showView(start);
+  if (['catalog', 'viewer', 'camera', 'room', 'shops', 'orders'].includes(start)) showView(start);
 }
 
 // ---------------- navigation ----------------
@@ -61,11 +71,13 @@ function showView(view) {
   if (state.view === 'camera' && view !== 'camera') camera.stop();
   state.view = view;
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
-  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === view));
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === (view === 'shop' ? 'shops' : view)));
   document.body.classList.toggle('cam-on', view === 'camera');
   history.replaceState(null, '', `#${view}`);
   if (view === 'camera') { fitFloorLine(); startCamera(); requestAnimationFrame(() => picker.sync(state.selected?.id)); }
   if (view === 'room') requestAnimationFrame(() => plan.draw());
+  if (view === 'shops') market.renderShops();
+  if (view === 'orders') market.renderOrders();
   if (view !== 'camera') window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
 }
 
@@ -199,7 +211,7 @@ function renderDetails(it) {
       <dt>الفئة</dt><dd>${esc(it.categoryLabel)}</dd>
       <dt>المادة</dt><dd>${esc(it.material)}</dd>
       ${it.colors?.length ? `<dt>الألوان المتوفرة</dt><dd class="color-list">${it.colors.map((c) => `<span><i style="background:${c.hex}"></i>${esc(c.name)}</span>`).join('')}</dd>` : ''}
-      <dt>المحل / الورشة</dt><dd>${esc(it.shop)}</dd>
+      <dt>المحل / الورشة</dt><dd><button type="button" class="link-btn" id="toShop">🏬 ${esc(it.shop)} ›</button></dd>
       <dt>الولاية</dt><dd>${esc(it.wilaya)}</dd>
       <dt>الدفع</dt><dd>${it.paymentMethods.map((p) => esc(labels[p])).join(' · ')}</dd>
       <dt>التوصيل</dt><dd>${esc(it.delivery.days)} · ${fmtDzd(it.delivery.feeDzd)}</dd>
@@ -216,7 +228,8 @@ function renderDetails(it) {
   $('toCamera').onclick = () => showView('camera');
   $('toStaging').onclick = () => { showView('room'); $('staging').scrollIntoView({ behavior: 'smooth' }); };
   $('toPlan').onclick = () => showView('room');
-  $('toBuy').onclick = () => openBuy(it);
+  $('toBuy').onclick = () => market.openBuy(it);
+  $('toShop').onclick = () => market.openShop(it.shopId);
 }
 
 function setStageMode(mode) {
@@ -404,13 +417,15 @@ function setCompare(v) {
 
 // ---------------- ملصق السعر + شراء ----------------
 const TAG_KEY = 'dari-ar-price-tag';
-const ORDERS_KEY = 'dari-ar-demo-orders';
 const result = { anchor: null, item: null, src: '', base: 'dari-ar-preview', bakeToken: 0 };
 
 function setResultTag(shot, item, src, base) {
   result.anchor = tagAnchor(shot.placement, shot.canvas);
   result.item = item; result.src = src; result.base = base;
   $('ptName').textContent = item.name;
+  const shop = state.catalog.shops?.find((x) => x.id === item.shopId);
+  $('ptShop').textContent = shop?.logo?.letter || '🏬'; $('ptShop').style.setProperty('--c', shop?.logo?.color || '#c9a96e');
+  $('ptShop').title = shop?.name || item.shop;
   $('ptPrice').textContent = fmtDzd(item.priceDzd);
   const t = $('priceTag');
   t.style.left = `${result.anchor.x * 100}%`; t.style.top = `${result.anchor.y * 100}%`;
@@ -449,30 +464,76 @@ async function updateDownload() {
   } catch (e) { console.warn('[price-tag] bake', e); }
 }
 
-function openBuy(it) {
+// tap a shop's product → put it in the room photo (sample room when none is loaded yet)
+async function previewInRoom(it) {
   if (!it) return;
-  const labels = state.catalog.paymentMethodsLabels;
-  $('bsImg').src = it.cutout || it.image || state.thumbs[it.id] || ''; $('bsImg').alt = it.name;
-  $('bsName').textContent = it.name;
-  $('bsShop').textContent = `${it.shop} · ${it.wilaya}`;
-  $('bsPrice').textContent = fmtDzd(it.priceDzd);
-  $('bsDelivery').textContent = `${fmtDzd(it.delivery.feeDzd)} · ${it.delivery.days}`;
-  $('bsTotal').textContent = fmtDzd(orderTotal(it));
-  $('bsPay').textContent = `طرق الدفع: ${it.paymentMethods.map((p) => labels[p]).join(' · ')} · ${it.delivery.assembly}`;
-  $('bsError').textContent = '';
-  const last = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]').at(-1);
-  if (last) { $('bsCustName').value ||= last.name; $('bsPhone').value ||= last.phone; $('bsAddress').value ||= last.address; }
-  $('bsConfirm').onclick = () => {
-    const order = { name: $('bsCustName').value.trim(), phone: $('bsPhone').value.trim(), address: $('bsAddress').value.trim() };
-    const err = validateOrder(order);
-    if (err) { $('bsError').textContent = err; return; }
-    const list = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
-    list.push({ ...order, itemId: it.id, totalDzd: orderTotal(it), at: new Date().toISOString() });
-    localStorage.setItem(ORDERS_KEY, JSON.stringify(list.slice(-20)));
-    $('buySheet').close();
-    toast(`✅ تم تسجيل طلب تجريبي: ${it.name} — ${fmtDzd(orderTotal(it))} (الدفع عند الاستلام)`, 5000);
-  };
-  $('buySheet').showModal();
+  selectItem(it.id);
+  showView('room');
+  if (!stager.room) await useSampleRoom();
+  requestAnimationFrame(() => $('staging').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+}
+
+async function useSampleRoom() {
+  await stager.setRoom('assets/rooms/sample-room.jpg');
+  $('wallWidth').value = SAMPLE_ROOM_WALL_CM; stager.setWallWidth(SAMPLE_ROOM_WALL_CM);
+  $('wallHint').textContent = `الغرفة التجريبية: عرض الحائط الظاهر ≈ ${SAMPLE_ROOM_WALL_CM} سم. اسحب القطعة لتغيير مكانها.`;
+  $('openEraser').disabled = false;
+}
+
+// ---------------- «إفراغ الغرفة» (remove the customer's old furniture) ----------------
+async function openEraser() {
+  if (!stager.room) return toast('ارفع صورة غرفتك أولاً.');
+  $('erasePanel').classList.remove('hidden');
+  $('erCompare').classList.add('hidden'); $('erUse').classList.add('hidden'); $('erStatus').textContent = '';
+  await eraser.load(stager.exportRoomOnly());
+  requestAnimationFrame(() => { eraser.setBrush($('erSize').value); $('erasePanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+}
+function syncEraser() {
+  if (!eraser) return;
+  const busy = !!syncEraser.busy;
+  $('erFill').disabled = busy || !eraser.hasMask; $('erAI').disabled = busy || !eraser.hasMask;
+  $('erUndo').disabled = busy || !eraser.history.length; $('erReset').disabled = busy || !eraser.history.length;
+  const edited = eraser.edited;
+  $('erUse').classList.toggle('hidden', !edited);
+  $('erCompare').classList.toggle('hidden', !edited);
+  if (edited && !busy) { $('erBefore').src = eraser.originalDataUrl(); $('erAfter').src = eraser.resultDataUrl(); setEraseCompare($('erSlider').value); }
+}
+function setEraseCompare(v) { $('erSlider').value = v; $('erBefore').style.clipPath = `inset(0 ${100 - v}% 0 0)`; }
+function eraseProvider() {
+  const pr = getPhotoroomKey(), gm = getGeminiKey();
+  if (pr && (getMaxRealismProvider() !== 'gemini' || !gm)) return { provider: 'photoroom', key: pr };
+  if (gm) return { provider: 'gemini', key: gm };
+  return null;
+}
+async function eraseRun(kind) {
+  const status = $('erStatus');
+  syncEraser.busy = true; syncEraser();
+  try {
+    if (kind === 'local') {
+      status.textContent = '⏳ جارٍ الإفراغ على الهاتف…';
+      const t0 = performance.now(); await eraser.fillLocal();
+      status.textContent = `✅ تم الإفراغ محلياً (${((performance.now() - t0) / 1000).toFixed(1)} ث). لوّن مرة أخرى لتحسين الجزء المتبقي، أو جرّب الذكاء الاصطناعي.`;
+    } else {
+      const p = eraseProvider();
+      if (!p) { status.textContent = '⚠️ أضف مفتاح Photoroom أو Gemini في الإعدادات ⚙️ — أو استخدم الإفراغ المحلي.'; return; }
+      status.textContent = p.provider === 'photoroom' ? '⏳ Photoroom يزيل الأثاث الملوّن (≈ 10–20 ثانية)…' : '⏳ Gemini يزيل الأثاث الملوّن (30–90 ثانية)…';
+      await eraser.fillAI(({ markedDataUrl, roomDataUrl, canvas }) => (p.provider === 'photoroom'
+        ? eraseWithPhotoroom({ apiKey: p.key, markedDataUrl })
+        : eraseWithGemini({ apiKey: p.key, roomDataUrl, markedDataUrl, canvas })));
+      status.textContent = `✅ أُزيل الأثاث بالذكاء الاصطناعي (${p.provider === 'photoroom' ? 'Photoroom Edit with AI' : 'Gemini'}) داخل المنطقة الملوّنة فقط${p.provider === 'photoroom' && isSandboxKey(p.key) ? ' — مفتاح sandbox: قد تظهر علامة Photoroom المائية' : ''}.`;
+    }
+  } catch (e) {
+    console.warn('[erase]', kind, e.code || e.message);
+    const p = eraseProvider();
+    status.textContent = e.message === 'NO_MASK' ? 'لوّن فوق الأثاث أولاً.' : `⚠️ ${kind === 'ai' ? eraseErrorAr(e, p?.provider) + ' جرّب «إفراغ (محلي)».' : 'تعذّر الإفراغ: ' + e.message}`;
+  } finally { syncEraser.busy = false; syncEraser(); }
+}
+async function useEmptiedRoom() {
+  const url = eraser.resultDataUrl(); if (!url) return;
+  await stager.setRoom(url);
+  $('erasePanel').classList.add('hidden');
+  toast('✅ الغرفة الفارغة جاهزة — ضع القطعة الجديدة فوقها.', 3500);
+  requestAnimationFrame(() => $('staging').scrollIntoView({ behavior: 'smooth', block: 'start' }));
 }
 
 // ---------------- events ----------------
@@ -496,14 +557,23 @@ function bindEvents() {
 
   $('roomUpload').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    try { await stager.setRoom(await readFile(f)); } catch (err) { toast(err.message || 'تعذّر فتح الصورة'); }
+    try { await stager.setRoom(await readFile(f)); $('openEraser').disabled = false; } catch (err) { toast(err.message || 'تعذّر فتح الصورة'); }
   };
   // The sample photo shows a ~4.8 m wall; use that instead of the user's own wall width.
-  $('useSampleRoom').onclick = async () => {
-    await stager.setRoom('assets/rooms/sample-room.jpg');
-    $('wallWidth').value = SAMPLE_ROOM_WALL_CM; stager.setWallWidth(SAMPLE_ROOM_WALL_CM);
-    $('wallHint').textContent = `الغرفة التجريبية: عرض الحائط الظاهر ≈ ${SAMPLE_ROOM_WALL_CM} سم. اسحب القطعة لتغيير مكانها.`;
-  };
+  $('useSampleRoom').onclick = useSampleRoom;
+  $('openEraser').onclick = openEraser;
+  $('erClose').onclick = () => $('erasePanel').classList.add('hidden');
+  document.querySelectorAll('.er-seg .seg-btn').forEach((b) => (b.onclick = () => {
+    eraser.setTool(b.dataset.tool); document.querySelectorAll('.er-seg .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+  }));
+  $('erSize').oninput = (e) => eraser.setBrush(e.target.value);
+  $('erFill').onclick = () => eraseRun('local');
+  $('erAI').onclick = () => eraseRun('ai');
+  $('erUndo').onclick = () => eraser.undo();
+  $('erReset').onclick = () => { eraser.reset(); $('erStatus').textContent = ''; };
+  $('erSlider').oninput = (e) => setEraseCompare(e.target.value);
+  $('erUse').onclick = useEmptiedRoom;
+  $('shopSearch').oninput = () => market.renderShops();
   $('wallWidth').oninput = (e) => stager.setWallWidth(e.target.value);
   $('scaleTweak').oninput = (e) => stager.setTweak(e.target.value);
   stager.onCornersChange = (on) => { $('resetCorners').disabled = !on; };
@@ -512,7 +582,8 @@ function bindEvents() {
   $('compareSlider').oninput = (e) => setCompare(e.target.value);
   $('showPriceTag').checked = localStorage.getItem(TAG_KEY) !== '0';
   $('showPriceTag').onchange = (e) => { localStorage.setItem(TAG_KEY, e.target.checked ? '1' : '0'); syncPriceTag(); updateDownload(); };
-  $('ptBuy').onclick = (e) => { e.stopPropagation(); openBuy(result.item || state.selected); };
+  $('ptBuy').onclick = (e) => { e.stopPropagation(); market.openBuy(result.item || state.selected); };
+  $('ptShop').onclick = (e) => { e.stopPropagation(); const it = result.item || state.selected; if (it?.shopId) market.openShop(it.shopId); };
 
   $('camWall').oninput = (e) => camera.setViewWidth(e.target.value);
   $('camFile').onchange = onCamFile;
@@ -535,11 +606,20 @@ function bindEvents() {
     $('gmKey').value = getGeminiKey();
     setGmVisible(false); gmStatus(getGeminiKey() ? 'مفتاح Gemini محفوظ على هذا الهاتف.' : 'لا يوجد مفتاح Gemini محفوظ.');
     $('mrProvider').value = getMaxRealismProvider(); $('mrProductLock').checked = getProductLock(); mrProviderStatus();
+    store.getShopMode().then((m) => { $('shopModeOn').checked = m.on; $('shopModeShop').value = m.shopId; });
     $('settings').showModal();
   };
   $('saveSettings').onclick = () => { setApiBase($('apiBase').value); setTimeout(() => location.reload(), 50); };
   bindKeySettings();
   bindGeminiSettings();
+  for (const sh of state.catalog.shops || []) $('shopModeShop').add(new Option(sh.name, sh.id));
+  const onShopMode = async () => {
+    await store.setShopMode({ on: $('shopModeOn').checked, shopId: $('shopModeShop').value });
+    await market.refreshOrdersBadge();
+    if (state.view === 'orders') market.renderOrders();
+    toast($('shopModeOn').checked ? '🏬 وضع المحل مفعّل — افتح «لوحة المحل».' : 'وضع الزبون');
+  };
+  $('shopModeOn').onchange = onShopMode; $('shopModeShop').onchange = onShopMode;
   const MR_KEY = 'dari-ar-max-realism';
   $('maxRealism').checked = localStorage.getItem(MR_KEY) === '1';
   $('maxRealism').onchange = (e) => {

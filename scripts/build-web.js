@@ -25,4 +25,7 @@ const cat = JSON.parse(fs.readFileSync(path.join(OUT, 'data', 'catalog.json'), '
 for (const it of cat.items) for (const k of ['image', 'cutout']) {
   if (it[k] && !fs.existsSync(path.join(OUT, it[k]))) { console.error('Missing catalog asset', it.id, k, it[k]); process.exit(1); }
 }
+for (const sh of cat.shops || []) for (const f of [sh.cover, ...(sh.posts || []).map((p) => p.image)]) {
+  if (f && !fs.existsSync(path.join(OUT, f))) { console.error('Missing shop asset', sh.id, f); process.exit(1); }
+}
 console.log('Web root ready:', path.relative(ROOT, OUT));

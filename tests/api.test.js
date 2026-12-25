@@ -52,7 +52,7 @@ test('invalid image is rejected and refunded', () => withServer(async (b) => {
 
 test('serves frontend', () => withServer(async (b) => {
   const html = await (await fetch(`${b}/`)).text();
-  assert.ok(html.includes('داري AR'));
+  assert.ok(html.includes('دارنا'));
 }));
 
 test('photoroom margins place the furniture rect exactly', async () => {

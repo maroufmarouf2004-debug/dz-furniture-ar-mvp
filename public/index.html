@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0d0d0f" />
-  <title>داري AR — معاينة الأثاث في غرفتك</title>
+  <title>دارنا — معاينة الأثاث في غرفتك</title>
   <link rel="stylesheet" href="css/styles.css" />
   <script type="importmap">
     { "imports": {
@@ -20,11 +20,12 @@
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">د</span>
       <div>
-        <div class="brand-name">داري <em>AR</em></div>
+        <div class="brand-name">دارنا</div>
         <div class="brand-sub">أثاث جزائري في غرفتك قبل الشراء</div>
       </div>
     </div>
     <div class="status">
+      <span id="shopModeBadge" class="badge shopmode hidden">وضع المحل</span>
       <span id="modeBadge" class="badge">…</span>
       <span id="quotaBadge" class="badge quota">–</span>
       <button class="icon-btn" id="openSettings" aria-label="الإعدادات" title="الإعدادات">
@@ -38,6 +39,10 @@
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
       <span>الكتالوج</span>
     </button>
+    <button class="tab" data-view="shops">
+      <svg viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5 12v8h14v-8"/><path d="M10 20v-4h4v4"/></svg>
+      <span>المحلات</span>
+    </button>
     <button class="tab" data-view="viewer">
       <svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>
       <span>3D</span>
@@ -49,6 +54,10 @@
     <button class="tab" data-view="room">
       <svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>
       <span>غرفتي</span>
+    </button>
+    <button class="tab" data-view="orders">
+      <svg viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+      <span id="ordersTabLabel">طلباتي</span><b class="tab-count hidden" id="ordersCount">0</b>
     </button>
   </nav>
 
@@ -69,6 +78,23 @@
       <div id="catalogGrid" class="product-grid"></div>
       <p class="muted small note" id="catalogNote"></p>
     </section>
+
+    <!-- ============ Shops (explore) ============ -->
+    <section class="view" id="view-shops">
+      <div class="hero small-hero">
+        <p class="eyebrow">محلات وورشات جزائرية</p>
+        <h1>المحلات</h1>
+        <p class="lead">تابع محلك المفضّل، شاهد منشوراته وجرّب قطعه في غرفتك — والشراء داخل دارنا.</p>
+      </div>
+      <input type="text" id="shopSearch" class="search" placeholder="ابحث عن محل أو ولاية…" />
+      <div id="shopsList" class="shops-list"></div>
+    </section>
+
+    <!-- ============ Shop profile ============ -->
+    <section class="view" id="view-shop"><div id="shopPage" class="shop-page"></div></section>
+
+    <!-- ============ Orders ============ -->
+    <section class="view" id="view-orders"><div id="ordersPage" class="orders-page"></div></section>
 
     <!-- ============ 3D viewer ============ -->
     <section class="view" id="view-viewer">
@@ -176,6 +202,7 @@
               <input type="file" id="roomUpload" accept="image/*" hidden />
             </label>
             <button class="btn ghost" id="useSampleRoom">غرفة تجريبية</button>
+            <button class="btn secondary" id="openEraser" disabled title="ارفع صورة غرفة أولاً">🧹 إفراغ الغرفة</button>
             <label class="field"><span>القطعة</span><span class="select-wrap"><select id="stagingFurniture"></select></span></label>
             <label class="field"><span>عرض الجدار الظاهر (سم)</span><input type="number" id="wallWidth" value="400" min="100" max="1500" step="10" /></label>
             <label class="field"><span>الحجم يدوياً</span><input type="range" id="scaleTweak" min="50" max="150" value="100" /></label>
@@ -201,6 +228,31 @@
           </div>
         </div>
 
+        <div id="erasePanel" class="glass panel span-2 erase hidden">
+          <div class="panel-head"><h2>🧹 إفراغ الغرفة</h2><button type="button" class="btn ghost small" id="erClose">إغلاق</button></div>
+          <p class="muted small">لوّن بالفرشاة فوق الأثاث القديم الذي تريد إزالته من الصورة، ثم اضغط «إفراغ». الممحاة تصحّح التلوين.</p>
+          <div class="er-tools">
+            <div class="seg er-seg" role="tablist"><button type="button" class="seg-btn active" data-tool="brush">🖌️ فرشاة</button><button type="button" class="seg-btn" data-tool="eraser">🩹 ممحاة</button></div>
+            <label class="field er-size"><span>حجم الفرشاة</span><input type="range" id="erSize" min="6" max="60" value="22" /></label>
+          </div>
+          <div class="er-canvas-wrap"><canvas id="eraseCanvas" width="960" height="600"></canvas></div>
+          <div class="er-actions">
+            <button type="button" class="btn primary" id="erFill" disabled>✨ إفراغ (محلي، بدون إنترنت)</button>
+            <button type="button" class="btn secondary" id="erAI" disabled>🤖 إزالة بالذكاء الاصطناعي</button>
+            <button type="button" class="btn ghost small" id="erUndo" disabled>↶ تراجع</button>
+            <button type="button" class="btn ghost small" id="erReset" disabled>⟲ إعادة البدء</button>
+          </div>
+          <p class="small" id="erStatus" role="status" aria-live="polite"></p>
+          <div class="compare-box er-compare hidden" id="erCompare">
+            <img id="erAfter" alt="بعد" />
+            <div class="before-clip" id="erBeforeClip"><img id="erBefore" alt="قبل" /></div>
+            <input type="range" id="erSlider" min="0" max="100" value="50" aria-label="قبل / بعد" />
+            <span class="tag tag-before">قبل</span><span class="tag tag-after">بعد الإفراغ</span>
+          </div>
+          <div class="actions"><button type="button" class="btn primary hidden" id="erUse">✅ استخدام الغرفة الفارغة لوضع القطع</button></div>
+          <p class="warning small">⚠️ الإفراغ تقريبي: الملء المحلي يكمل الجدار والأرضية من الألوان المحيطة وقد يبدو ضبابياً على المساحات الكبيرة أو النقوش. الذكاء الاصطناعي (مفتاحك في ⚙️) أدقّ، ولا يغيّر إلا المنطقة الملوّنة.</p>
+        </div>
+
         <div id="compareWrap" class="glass panel span-2 compare hidden">
           <div class="panel-head"><h2>قبل / بعد</h2></div>
           <div class="compare-box" id="compareBox">
@@ -211,6 +263,7 @@
             <div class="price-tag hidden" id="priceTag" dir="rtl">
               <span class="pt-pin" aria-hidden="true"></span>
               <div class="pt-card">
+                <button type="button" class="pt-shop" id="ptShop" aria-label="صفحة المحل"></button>
                 <span class="pt-name" id="ptName"></span>
                 <span class="pt-price" id="ptPrice"></span>
                 <button type="button" class="pt-buy" id="ptBuy">شراء</button>
@@ -225,7 +278,7 @@
     </section>
   </main>
 
-  <footer class="muted small center">MVP تجريبي — البيانات والمحلات افتراضية. © داري AR</footer>
+  <footer class="muted small center">MVP تجريبي — البيانات والمحلات افتراضية. © دارنا</footer>
 
   <dialog id="settings" class="glass">
     <form method="dialog">
@@ -282,6 +335,13 @@
         <p class="muted small">🔒 يُحفظ على هذا الهاتف فقط ولا يُرسل إلا إلى Google مباشرة عند تفعيل «واقعية قصوى». نماذج الصور في Gemini مدفوعة (≈ 0.05$ للصورة بدقة 2K) وتتطلب تفعيل الفوترة في Google AI Studio. عند فشلها تُعرض النتيجة العادية.</p>
       </section>
 
+      <section class="settings-block" aria-labelledby="smTitle">
+        <h3 id="smTitle">وضع المحل (تجريبي)</h3>
+        <label class="switch-row"><input type="checkbox" id="shopModeOn" /><span><strong>أنا صاحب محل</strong> — تعرض «لوحة المحل»: الطلبات الواردة، التأكيد والتوصيل، وعمولة دارنا.</span></label>
+        <label class="field block"><span>المحل</span><span class="select-wrap"><select id="shopModeShop"></select></span></label>
+        <p class="muted small">في النسخة الحقيقية: حساب خاص لكل محل بتسجيل دخول. هنا للتجربة على نفس الهاتف.</p>
+      </section>
+
       <section class="settings-block" aria-labelledby="srvTitle">
         <h3 id="srvTitle">خادم خاص (اختياري)</h3>
         <label class="field block"><span>عنوان الخادم</span>
@@ -306,22 +366,31 @@
           <p class="muted small" id="bsShop"></p>
         </div>
       </div>
+      <div id="bsColorsWrap"><p class="bs-label">اللون</p><div class="colors-pick" id="bsColors"></div></div>
+      <div class="qty-row"><span class="bs-label">الكمية</span>
+        <div class="stepper"><button type="button" id="bsMinus" aria-label="إنقاص">−</button><b id="bsQty">1</b><button type="button" id="bsPlus" aria-label="زيادة">+</button></div>
+      </div>
       <dl class="bs-sum">
         <dt>السعر</dt><dd id="bsPrice"></dd>
         <dt>التوصيل</dt><dd id="bsDelivery"></dd>
         <dt class="total">المجموع</dt><dd class="total" id="bsTotal"></dd>
       </dl>
-      <p class="muted small" id="bsPay"></p>
+      <p class="pay-line">💵 <b>الدفع عند الاستلام</b> <span class="muted small" id="bsPay"></span></p>
       <label class="field block"><span>الاسم الكامل</span><input type="text" id="bsCustName" autocomplete="name" /></label>
       <label class="field block"><span>رقم الهاتف</span><input type="tel" id="bsPhone" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="0550 12 34 56" /></label>
-      <label class="field block"><span>العنوان (الولاية، البلدية، الحي)</span><input type="text" id="bsAddress" autocomplete="street-address" /></label>
+      <label class="field block"><span>الولاية</span><span class="select-wrap"><select id="bsWilaya"></select></span></label>
+      <label class="field block"><span>العنوان (البلدية، الحي، أقرب معلم)</span><input type="text" id="bsAddress" autocomplete="street-address" /></label>
       <p class="small err" id="bsError" role="alert"></p>
-      <p class="warning small">طلب تجريبي: المحلات افتراضية في هذا الإصدار، لا يُرسل الطلب إلى أي محل ولا يُدفع أي مبلغ. يُحفظ على هذا الهاتف فقط.</p>
+      <p class="muted small">🔒 الطلب يُرسل إلى المحل داخل دارنا، وتتابعه وتراسل المحل من «طلباتي». نسخة تجريبية: يُحفظ على هذا الهاتف فقط ولا يُدفع أي مبلغ الآن.</p>
       <div class="actions">
         <button type="button" class="btn primary" id="bsConfirm">تأكيد الطلب — الدفع عند الاستلام</button>
         <button class="btn ghost" value="cancel">إلغاء</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="orderSheet" class="glass order-sheet">
+    <form method="dialog"><div id="osBody"></div><div class="actions"><button class="btn ghost" value="cancel">إغلاق</button></div></form>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

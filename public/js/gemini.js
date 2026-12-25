@@ -253,6 +253,32 @@ export async function stageMaxRealism({ apiKey, guideDataUrl, referenceDataUrl, 
   throw last;
 }
 
+/**
+ * Generic image edit with prebuilt content parts (used by «إفراغ الغرفة», erase-ai.js).
+ * parts: [{text}|{inlineData:{mimeType,data}}]. Same model fallback as stageMaxRealism. → { dataUrl, model }
+ */
+export async function geminiImageEdit({ apiKey, parts, canvas, model = DEFAULT_GEMINI_MODEL, imageSize = DEFAULT_IMAGE_SIZE,
+  native = nativeHttp(), fetchImpl = typeof fetch !== 'undefined' ? fetch : null, timeoutMs = 150000 }) {
+  const key = String(apiKey || '').trim();
+  if (!key) throw new GeminiError('MISSING_KEY');
+  const send = transport(native, fetchImpl);
+  if (!send) throw new GeminiError('NETWORK');
+  const models = [model, ...FALLBACK_GEMINI_MODELS.filter((m) => m !== model)];
+  let last;
+  for (const m of models) {
+    const req = {
+      url: `${GEMINI_API_BASE}/models/${encodeURIComponent(m)}:generateContent`, method: 'POST',
+      headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: { contents: [{ role: 'user', parts }], generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: nearestAspectRatio(canvas?.width, canvas?.height), imageSize } } },
+    };
+    const { status, data } = await send(req, timeoutMs);
+    if (status >= 200 && status < 300) { const img = parseGeminiResponse(data); return { dataUrl: `data:${img.mimeType};base64,${img.data}`, model: m }; }
+    last = new GeminiError(classifyGeminiError(status, data), { status, detail: errInfo(data).message });
+    if (last.code !== 'MODEL_NOT_FOUND') throw last;
+  }
+  throw last;
+}
+
 /** Checks a key without generating an image: GET /models/{model}. → { ok, model } or throws GeminiError. */
 export async function testGeminiKey({ apiKey, model = DEFAULT_GEMINI_MODEL, native = nativeHttp(), fetchImpl = typeof fetch !== 'undefined' ? fetch : null, timeoutMs = 20000 }) {
   const key = String(apiKey || '').trim();

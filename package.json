@@ -1,7 +1,7 @@
 {
   "name": "dz-furniture-ar-mvp",
   "version": "0.2.0",
-  "description": "داري AR — MVP لمعاينة الأثاث الجزائري داخل الغرف بالجمع بين 3D/AR وتعديل الصور بالذكاء الاصطناعي",
+  "description": "دارنا (Darna, earlier داري AR) — MVP لمعاينة الأثاث الجزائري داخل الغرف بالجمع بين 3D/AR وتعديل الصور بالذكاء الاصطناعي",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
